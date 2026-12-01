@@ -58,7 +58,7 @@ export async function signIn(page: Page, credentials: Credentials): Promise<void
 export async function signOut(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Open menu" }).click()
   await page.getByRole("menuitem", { name: "Sign out" }).click()
-  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Sign in to Raindrop" })).toBeVisible()
 }
 
 export async function expectReaderReady(page: Page): Promise<void> {

@@ -49,6 +49,10 @@ test("Reader workspace production contract", async ({ page }, testInfo) => {
   testInfo.setTimeout(60_000)
   const fixture = await installReaderApiFixture(page)
   await completeSetup(page, server, createCredentials())
+  await expect(page.getByRole("region", { name: "Entry queue" }).getByRole("heading", { name: "Unread", level: 1 })).toBeVisible()
+  if ((page.viewportSize()?.width ?? 0) >= 720) {
+    await expect(page.getByRole("heading", { name: "Select an article", level: 2 })).toBeVisible()
+  }
   await expectNoHorizontalOverflow(page)
 
   switch (testInfo.project.name) {
@@ -255,13 +259,14 @@ test("Reader font settings and keyboard resizing persist across reloads", async 
     await page.goto(`${fontServer.baseURL}/reader/unread/entry/${readerIds.firstEntry}`)
     const heading = page.getByRole("heading", { name: "First quiet article" })
     const body = page.locator(".reader-article-body")
-    await expect(body).toHaveCSS("font-size", "24px")
-    await expect(body).toHaveCSS("font-family", /sans-serif/u)
+    const paragraph = body.locator("p").first()
+    await expect(paragraph).toHaveCSS("font-size", "24px")
+    await expect(paragraph).toHaveCSS("font-family", /Segoe UI/u)
     await heading.focus()
     for (const [key, scale] of [["+", 125], ["Control+-", 120], ["Meta+=", 125], ["0", 100]] as const) {
       await page.keyboard.press(key)
       await expect.poll(() => fixture.preferences.current().readingFontScale).toBe(scale)
-      await expect(body).toHaveCSS("font-size", `${20 * scale / 100}px`)
+      await expect(paragraph).toHaveCSS("font-size", `${20 * scale / 100}px`)
     }
     if ((page.viewportSize()?.width ?? 0) >= 1280) {
       let release!: () => void
@@ -301,7 +306,7 @@ test("Reader font settings and keyboard resizing persist across reloads", async 
     await page.keyboard.press("-")
     await expect.poll(() => fixture.preferences.current().readingFontScale).toBe(95)
     await page.reload({ waitUntil: "domcontentloaded" })
-    await expect(body).toHaveCSS("font-size", "19px")
+    await expect(paragraph).toHaveCSS("font-size", "19px")
     await heading.focus()
     // Repeated presses stop at the saved preference limits.
     for (let index = 0; index < 3; index += 1) {
@@ -778,9 +783,11 @@ test("Selected text translation waits for an explicit floating action", async ({
     })
     expect(contextMenuWasPrevented).toBe(false)
     if (testInfo.project.name === "reader-390x844") {
-      const box = await action.boundingBox()
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44)
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => {
+        const box = await action.boundingBox()
+        // Wait for the entrance and round off floating-point noise from the transform.
+        return box ? Math.round(Math.min(box.width, box.height) * 100) / 100 : 0
+      }).toBeGreaterThanOrEqual(44)
     }
 
     await action.click()
@@ -846,7 +853,8 @@ async function verifyWide(page: Page, fixture: ReaderApiFixture): Promise<void> 
   await verifyWideUnreadSourceHotkeys(page, server.baseURL)
 
   await page.keyboard.press("n")
-  await expect(readerRow(page, readerIds.firstEntry)).toHaveAttribute("aria-selected", "true")
+  await expect(readerRow(page, readerIds.firstEntry)).toHaveAttribute("data-cursor", "true")
+  await expect(readerRow(page, readerIds.firstEntry)).not.toHaveAttribute("aria-current")
   await expect(readerRowButton(page, readerIds.firstEntry)).toBeFocused()
   await expect.poll(() => readerRow(page, readerIds.firstEntry).evaluate((element) => {
     const style = getComputedStyle(element)
@@ -858,6 +866,8 @@ async function verifyWide(page: Page, fixture: ReaderApiFixture): Promise<void> 
   await page.keyboard.press("j")
   await expect(page).toHaveURL(`${server.baseURL}/reader/unread/entry/${readerIds.secondEntry}`)
   await expect(page.getByRole("heading", { name: "Second quiet article" })).toBeVisible()
+  await expect(readerRow(page, readerIds.secondEntry)).toHaveAttribute("aria-current", "true")
+  await expect(readerRow(page, readerIds.secondEntry)).not.toHaveAttribute("aria-selected")
   for (const key of ["M", "S"]) {
     await expect(page.getByRole("img", { name: key, exact: true })).toBeVisible()
   }
@@ -909,7 +919,7 @@ async function verifyWide(page: Page, fixture: ReaderApiFixture): Promise<void> 
   await pending.getByRole("button", { name: "Show 1 new entries" }).click()
   await expect(page).toHaveURL(articleUrl)
   await expectScrollTop(queue, 0)
-  await expect(readerRow(page, readerIds.pendingEntry)).toHaveAttribute("aria-selected", "true")
+  await expect(readerRow(page, readerIds.pendingEntry)).toHaveAttribute("data-cursor", "true")
   await expect(readerRowButton(page, readerIds.pendingEntry)).toBeFocused()
 
   const article = page.getByRole("article")

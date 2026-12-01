@@ -32,6 +32,7 @@ interface EntryQueueProps extends QueueSubscriptionActions {
   onViewAll?: () => void
   onAddSubscription?: () => void
   isRouteReady: boolean
+  openEntryId?: string | null
   cursorEntryId: string | null
   cursorFocusNonce: number
   shouldFocusCursor?: boolean
@@ -62,6 +63,7 @@ export function EntryQueue({
   onViewAll,
   onAddSubscription,
   isRouteReady,
+  openEntryId,
   cursorEntryId,
   cursorFocusNonce,
   shouldFocusCursor = true,
@@ -161,6 +163,7 @@ export function EntryQueue({
         subscriptionRefresh={subscriptionRefresh}
         sourceLabel={sourceLabel}
         entryCount={queue.length}
+        isArticleOpen={Boolean(openEntryId)}
         showMenu={showMenu}
         isCompact={isCompact}
         markReadAvailability={markReadAvailability}
@@ -233,6 +236,7 @@ export function EntryQueue({
       ) : state.paneStatus.queue === "error" && !hasQueueSnapshot ? (
         <div className="reader-queue-recovery" role="alert">
           <EmptyState
+            headingLevel={openEntryId ? 3 : 2}
             isCompact
             icon={<ReaderEmptyIcon kind="queue" />}
             title={i18n._("reader.queueError")}
@@ -249,6 +253,7 @@ export function EntryQueue({
         </div>
       ) : queue.length === 0 ? (
         <EmptyState
+          headingLevel={openEntryId ? 3 : 2}
           className="reader-queue-empty"
           isCompact
           icon={<ReaderEmptyIcon kind="queue" />}
@@ -303,9 +308,10 @@ export function EntryQueue({
                   key={entryId}
                   className={`reader-entry-item${entry.isRead ? "" : " is-unread"}`}
                   data-reader-entry-id={entryId}
+                  data-cursor={cursorEntryId === entryId ? "true" : undefined}
+                  aria-current={openEntryId === entryId ? true : undefined}
                   density={density}
                   isDisabled={!isRouteReady}
-                  isSelected={cursorEntryId === entryId}
                   onClick={() => {
                     if (!isRouteReady) return
                     if (scrollRef.current) onRecordScroll(sourceRoute, scrollRef.current.scrollTop)

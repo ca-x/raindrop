@@ -206,6 +206,7 @@ export function ArticleReader(props: ArticleReaderProps) {
         {immersiveExit}
         <div className="reader-article-empty">
           <EmptyState
+            headingLevel={props.routeEntryId ? 1 : 2}
             icon={<ReaderEmptyIcon kind="article" />}
             title={i18n._("reader.selectArticle")}
             description={i18n._("reader.selectArticleDescription")}
@@ -281,7 +282,6 @@ export function ArticleReader(props: ArticleReaderProps) {
           lang={i18n.locale}
           onScroll={(event) => updateArticleScrollState(event.currentTarget)}
         >
-          <p className="reader-article-kicker">{detail.feedTitle}</p>
           <div
             className="reader-translation-title-pair"
             data-translation-mode={
@@ -300,6 +300,8 @@ export function ArticleReader(props: ArticleReaderProps) {
             ) : null}
           </div>
           <div className="reader-article-meta">
+            <span>{detail.feedTitle}</span>
+            <span aria-hidden="true">·</span>
             {detail.author ? <span>{detail.author}</span> : null}
             {detail.author ? <span aria-hidden="true">·</span> : null}
             <RelativeEntryTime

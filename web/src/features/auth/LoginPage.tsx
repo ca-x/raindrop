@@ -55,7 +55,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
         <Stack gap={4} className="raindrop-auth-context">
           <Stack direction="horizontal" gap={3} align="center">
             <BrandMark size="lg" decorative />
-            <Text type="supporting" color="accent">Raindrop</Text>
+            <Text type="body" color="accent">Raindrop</Text>
           </Stack>
           <Heading level={2} textWrap="balance" className="raindrop-reading-heading">
             {i18n._("login.contextTitle")}
@@ -69,15 +69,10 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
             <Stack gap={5}>
               <Stack direction="horizontal" gap={3} justify="between" align="center" wrap="wrap">
                 <Stack direction="horizontal" gap={3} align="center">
-                  <BrandMark size="sm" />
-                  <Stack gap={1}>
-                    <Text type="supporting" color="accent">
-                      {i18n._("login.eyebrow")}
-                    </Text>
-                    <Heading level={1} textWrap="balance" className="raindrop-reading-heading">
-                      {i18n._("login.title")}
-                    </Heading>
-                  </Stack>
+                  <BrandMark size="sm" decorative />
+                  <Heading level={1} textWrap="balance" className="raindrop-reading-heading">
+                    {i18n._("login.title")}
+                  </Heading>
                 </Stack>
                 <LocaleSwitch isDisabled={isLoading} />
               </Stack>

@@ -22,11 +22,11 @@ export function InterfacePreferencesForm(props: PreferencesFormProps) {
   return (
     <PreferencesFormShell {...props}>
       <PreferenceField
-        label={i18n._("preferences.appearance")}
+        label={i18n._("preferences.interfaceTheme")}
         description={i18n._("preferences.appearanceDescription")}
       >
         <SegmentedControl
-          label={i18n._("preferences.appearance")}
+          label={i18n._("preferences.interfaceTheme")}
           value={props.value.themeMode}
           onChange={(themeMode) => props.onChange({ themeMode: themeMode as UserPreferences["themeMode"] })}
           isDisabled={props.isSaving}

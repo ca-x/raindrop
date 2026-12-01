@@ -44,7 +44,8 @@ describe("Local authentication", () => {
     fetchMock.mockReturnValueOnce(loginRequest.promise)
     renderApp()
 
-    expect(await screen.findByRole("img", { name: "Raindrop" })).toHaveAttribute("width", "32")
+    const logo = await screen.findByAltText((text, image) => text === "" && image?.getAttribute("width") === "32")
+    expect(logo).toHaveAttribute("aria-hidden", "true")
     await fillLogin(user)
     const submit = screen.getByRole("button", { name: "Sign in" })
     await user.click(submit)
@@ -123,7 +124,7 @@ describe("Local authentication", () => {
       await screen.findByRole("menuitem", { name: "Sign out", hidden: true }),
     )
 
-    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeVisible()
+    expect(await screen.findByRole("heading", { name: "Sign in to Raindrop" })).toBeVisible()
     await waitFor(() => expect(window.location.pathname).toBe("/login"))
     const [path, init] = fetchMock.mock.calls.at(-1) ?? []
     expect(path).toBe("/api/v1/auth/logout")

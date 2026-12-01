@@ -29,7 +29,7 @@ test("production bundle completes setup, logs in, logs out, and keeps setup clos
   await signOut(page)
 
   await page.reload({ waitUntil: "domcontentloaded" })
-  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Sign in to Raindrop" })).toBeVisible()
   await expect(page).toHaveURL(`${server.baseURL}/login`)
   await expect(page.getByLabel(/Setup token/u)).toHaveCount(0)
 

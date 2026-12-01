@@ -244,7 +244,7 @@ export function PreferencesDialog(props: PreferencesDialogProps) {
               >
                 {activeTab === "personal" || activeTab === "appearance" || activeTab === "reading" ? (
                   <div className="reader-settings-panel-intro">
-                    <div className="reader-settings-title">
+                    <h3 className="reader-settings-title">
                       {i18n._(
                         activeTab === "personal"
                           ? "preferences.personalTitle"
@@ -252,7 +252,7 @@ export function PreferencesDialog(props: PreferencesDialogProps) {
                           ? "preferences.appearanceTitle"
                           : "preferences.readingTitle",
                       )}
-                    </div>
+                    </h3>
                     <div className="reader-preference-description">
                       {i18n._(
                         activeTab === "personal"

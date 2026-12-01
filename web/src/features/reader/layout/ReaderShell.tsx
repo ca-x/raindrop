@@ -283,7 +283,7 @@ export function ReaderShell(props: ReaderShellProps) {
       )
       const selectors = panel === "sources"
         ? ["input", "[role='treeitem']", "button", "a[href]"]
-        : [".reader-entry-item[aria-selected='true'] button", ".reader-entry-item button", "button", "a[href]"]
+        : [".reader-entry-item[data-cursor='true'] button", ".reader-entry-item button", "button", "a[href]"]
       for (const selector of selectors) {
         const target = root?.querySelector<HTMLElement>(selector)
         if (!target) continue
@@ -428,6 +428,7 @@ export function ReaderShell(props: ReaderShellProps) {
       onViewAll={() => props.onSelectSource({ kind: "smart", state: "ALL" })}
       onAddSubscription={() => setIsManagementOpen(true)}
       isRouteReady={props.isSourceReady}
+      openEntryId={entryId}
       cursorEntryId={props.cursorEntryId}
       cursorFocusNonce={props.cursorFocusNonce}
       shouldFocusCursor={!isImmersive || openImmersivePanel === "queue"}

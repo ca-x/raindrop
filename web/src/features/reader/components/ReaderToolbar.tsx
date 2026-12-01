@@ -16,7 +16,7 @@ import {
   READING_FONT_SCALE_STEP,
 } from "../../preferences/model/preferenceTypes"
 
-import { useState, type Ref } from "react"
+import { useId, useState, type Ref } from "react"
 
 import { BrandMark } from "../../../shared/brand/BrandMark"
 import type {
@@ -55,7 +55,7 @@ export function SourceToolbar({
             className="reader-source-add"
             ref={manageButtonRef}
             label={i18n._("reader.manageSubscriptions")}
-            icon={<PlusIcon />}
+            icon={<PlusMinusIcon sign="plus" />}
             isIconOnly
             tooltip={i18n._("reader.manageSubscriptions")}
             onClick={onManage}
@@ -255,6 +255,7 @@ interface ReadingFloatingToolbarProps {
 
 export function ReadingFloatingToolbar(props: ReadingFloatingToolbarProps) {
   const { i18n } = useLingui()
+  const toolbarId = useId()
   const [isExpanded, setIsExpanded] = useState(false)
   const [isFontOpen, setIsFontOpen] = useState(false)
   const [isColorOpen, setIsColorOpen] = useState(false)
@@ -300,9 +301,12 @@ export function ReadingFloatingToolbar(props: ReadingFloatingToolbarProps) {
         isIconOnly
         tooltip={i18n._(isExpanded ? "reader.closeReadingControls" : "reader.openReadingControls")}
         onClick={() => setIsExpanded((current) => !current)}
+        aria-controls={toolbarId}
+        aria-expanded={isDockExpanded}
         variant="secondary"
       />
       <div
+        id={toolbarId}
         className="reader-reading-float"
         role="toolbar"
         aria-label={i18n._("reader.readingDisplayControls")}
@@ -363,7 +367,7 @@ export function ReadingFloatingToolbar(props: ReadingFloatingToolbarProps) {
         <span className="reader-floating-divider" aria-hidden="true" />
         <Button
           label={i18n._("reader.decreaseReadingSize")}
-          icon={<span aria-hidden="true">A−</span>}
+          icon={<PlusMinusIcon sign="minus" />}
           isIconOnly
           tooltip={`${i18n._("reader.decreaseReadingSize")} (−)`}
           onClick={() => updateScale(props.readingFontScale - READING_FONT_SCALE_STEP)}
@@ -381,7 +385,7 @@ export function ReadingFloatingToolbar(props: ReadingFloatingToolbarProps) {
         </Button>
         <Button
           label={i18n._("reader.increaseReadingSize")}
-          icon={<span aria-hidden="true">A＋</span>}
+          icon={<PlusMinusIcon sign="plus" />}
           isIconOnly
           tooltip={`${i18n._("reader.increaseReadingSize")} (+)`}
           onClick={() => updateScale(props.readingFontScale + READING_FONT_SCALE_STEP)}
@@ -489,7 +493,7 @@ export function RefreshIcon() {
   )
 }
 
-function PlusIcon() {
+function PlusMinusIcon({ sign }: { sign: "plus" | "minus" }) {
   return (
     <svg
       aria-hidden="true"
@@ -501,8 +505,8 @@ function PlusIcon() {
       strokeWidth="2"
       strokeLinecap="round"
     >
-      <path d="M12 5v14" />
       <path d="M5 12h14" />
+      {sign === "plus" ? <path d="M12 5v14" /> : null}
     </svg>
   )
 }

@@ -37,7 +37,7 @@ describe("Setup recovery and mobile targets", () => {
     await user.type(screen.getByLabelText(/Password/), "correct horse battery staple")
     await user.click(screen.getByRole("button", { name: "Complete setup" }))
 
-    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeVisible()
+    expect(await screen.findByRole("heading", { name: "Sign in to Raindrop" })).toBeVisible()
     expect(screen.queryByText("Setup could not be completed")).not.toBeInTheDocument()
     await user.type(screen.getByLabelText(/Username or email/), "Reader")
     await user.type(screen.getByLabelText(/Password/), "correct horse battery staple")

@@ -202,14 +202,8 @@
   box-shadow: var(--shadow-surface);
 }
 
-.reader-preview-eyebrow {
-  color: var(--reader-article-muted);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-}
-
 .reader-preview-title {
-  margin: 12px 0 8px;
+  margin: 0 0 8px;
   color: var(--reader-article-foreground);
   font-family: Charter, "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", Georgia, serif;
   font-size: clamp(19px, 2vw, 23px);

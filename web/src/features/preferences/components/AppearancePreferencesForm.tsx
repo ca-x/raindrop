@@ -391,7 +391,6 @@ export function ReadingColorPreview({ value }: { value: UserPreferences["reading
   const { i18n } = useLingui()
   return (
     <div className="reader-reading-sample" data-color={value.toLowerCase()}>
-      <span className="reader-preview-eyebrow">{i18n._("preferences.readingPreview")}</span>
       <p className="reader-preview-title">{i18n._("preferences.previewTitle")}</p>
       <p className="reader-preview-prose">{i18n._("preferences.previewText")}</p>
       <span className="reader-preview-link">{i18n._("preferences.previewLink")}</span>

@@ -158,6 +158,7 @@ export function SourceTree({
       (state.paneStatus.subscriptions === "idle" || state.paneStatus.subscriptions === "ready") ? (
         <EmptyState
           className="reader-source-empty"
+          headingLevel={2}
           isCompact
           icon={<ReaderEmptyIcon kind="sources" />}
           title={i18n._("reader.noSubscriptions")}

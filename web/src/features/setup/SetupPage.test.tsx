@@ -32,7 +32,8 @@ describe("Setup flow", () => {
     renderApp()
 
     expect(await screen.findByDisplayValue("sqlite://data/raindrop.db?mode=rwc")).toBeVisible()
-    expect(screen.getByRole("img", { name: "Raindrop" })).toHaveAttribute("width", "32")
+    const logo = screen.getByAltText((text, image) => text === "" && image?.getAttribute("width") === "32")
+    expect(logo).toHaveAttribute("aria-hidden", "true")
     await user.click(screen.getByRole("radio", { name: "PostgreSQL" }))
     expect(screen.getByDisplayValue("postgres://user:password@localhost/raindrop")).toBeVisible()
     await user.click(screen.getByRole("radio", { name: "MySQL" }))

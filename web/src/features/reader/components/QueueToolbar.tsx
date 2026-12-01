@@ -18,6 +18,7 @@ export interface QueueSubscriptionActions {
 interface QueueToolbarProps extends QueueSubscriptionActions {
   sourceLabel: string
   entryCount: number
+  isArticleOpen: boolean
   showMenu: boolean
   isCompact: boolean
   markReadAvailability: MarkReadAvailability
@@ -32,6 +33,7 @@ interface QueueToolbarProps extends QueueSubscriptionActions {
 export function QueueToolbar(props: QueueToolbarProps) {
   const { i18n } = useLingui()
   const [showShortcuts, setShowShortcuts] = useState(false)
+  const SourceHeading = props.isArticleOpen ? "h2" : "h1"
   const markReadItem = props.markReadAvailability === "hidden"
     ? []
     : [
@@ -64,7 +66,7 @@ export function QueueToolbar(props: QueueToolbarProps) {
       ) : undefined}
       centerContent={(
         <div className="reader-queue-heading">
-          <strong title={props.sourceLabel}>{props.sourceLabel}</strong>
+          <SourceHeading>{props.sourceLabel}</SourceHeading>
           <span>{i18n._("reader.queueVisibleCount", { count: props.entryCount })}</span>
         </div>
       )}

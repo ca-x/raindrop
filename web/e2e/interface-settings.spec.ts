@@ -49,6 +49,14 @@ test("tactile surfaces preserve reading, keyboard feedback, and independent mate
   await page.screenshot({ path: testInfo.outputPath("reader-light.png"), animations: "disabled" })
   if (testInfo.project.use.isMobile) {
     const readingTrigger = page.locator(".reader-reading-dock-trigger")
+    await expect(readingTrigger).toHaveAttribute("aria-expanded", "false")
+    const articleBounds = await page.getByRole("article").boundingBox()
+    const triggerBounds = await readingTrigger.boundingBox()
+    expect(articleBounds).not.toBeNull()
+    expect(triggerBounds).not.toBeNull()
+    expect(triggerBounds!.y).toBeGreaterThanOrEqual(articleBounds!.y + articleBounds!.height)
+    expect(triggerBounds!.width).toBeGreaterThanOrEqual(44)
+    expect(triggerBounds!.height).toBeGreaterThanOrEqual(44)
     const restingCenter = await readingTrigger.evaluate((element) => {
       const bounds = element.getBoundingClientRect()
       return bounds.left + bounds.width / 2
@@ -68,6 +76,13 @@ test("tactile surfaces preserve reading, keyboard feedback, and independent mate
       await page.mouse.move(0, 0)
       await page.mouse.up()
     }
+    await readingTrigger.tap()
+    const expandedArticle = await page.getByRole("article").boundingBox()
+    const expandedToolbar = await page.locator(".reader-reading-float").boundingBox()
+    expect(expandedArticle).not.toBeNull()
+    expect(expandedToolbar).not.toBeNull()
+    expect(expandedToolbar!.y).toBeGreaterThanOrEqual(expandedArticle!.y + expandedArticle!.height)
+    await readingTrigger.tap()
   }
 
   const dialog = await openAppearance(page)

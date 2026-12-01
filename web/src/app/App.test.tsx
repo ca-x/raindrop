@@ -62,7 +62,7 @@ describe("App bootstrap routing", () => {
       </Providers>,
     )
 
-    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeVisible()
+    expect(await screen.findByRole("heading", { name: "Sign in to Raindrop" })).toBeVisible()
     await waitFor(() => expect(window.location.pathname).toBe("/login"))
   })
 
@@ -82,7 +82,7 @@ describe("App bootstrap routing", () => {
       </Providers>,
     )
 
-    await screen.findByRole("heading", { name: "Welcome back" })
+    await screen.findByRole("heading", { name: "Sign in to Raindrop" })
     await waitFor(() => expect(window.location.pathname).toBe("/login"))
     await user.type(screen.getByLabelText(/Username or email/), "reader@example.com")
     await user.type(screen.getByLabelText(/Password/), "correct horse battery staple")
