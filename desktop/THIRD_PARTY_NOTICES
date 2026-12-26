@@ -1,4 +1,4 @@
-Native Shell (NSH) 0.11.0
+Native Shell (NSH) 0.11.1
 
 The native desktop application uses the nsh-* crates, licensed under Apache-2.0.
 The Apache License is included in NSH-LICENSE-APACHE alongside this notice.

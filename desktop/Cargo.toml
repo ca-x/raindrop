@@ -18,12 +18,12 @@ name = "raindrop-desktop"
 required-features = ["standalone"]
 
 [dependencies]
-nsh-engine = {version = "=0.11.0", default-features = false, features=["js-core"], optional = true}
+nsh-engine = {version = "=0.11.1", default-features = false, features=["js-core"], optional = true}
 nsh-icon = {version = "=0.2.6", optional = true}
 nsh-icon-kubai = {version = "=0.2.6", optional = true}
 nsh-ui = {git = "https://github.com/native-shell/nsh-ui", rev = "eecc489a88380abb39e5d07a77f4a8a261301714", optional = true}
-nsh-core = "=0.11.0"
-nsh-base = {version = "=0.11.0", optional = true}
+nsh-core = "=0.11.1"
+nsh-base = {version = "=0.11.1", optional = true}
 env_logger = "0.11"
 futures-channel = "0.3"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "cookies", "json", "rustls"] }
@@ -48,13 +48,13 @@ hyper-util = { git = "https://github.com/apify/hyper-util", rev = "9b7795dfd7158
 rustls = { path = "../vendor/rustls" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nsh-platform-linux = { version = "=0.11.0", default-features = false, features = ["js", "svg"], optional = true }
+nsh-platform-linux = { version = "=0.11.1", default-features = false, features = ["js", "svg"], optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-nsh-platform-macos = { version = "=0.11.0", default-features = false, features = ["js", "svg"], optional = true }
+nsh-platform-macos = { version = "=0.11.1", default-features = false, features = ["js", "svg"], optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-nsh-platform-windows = { version = "=0.11.0", default-features = false, features = ["js", "svg"], optional = true }
+nsh-platform-windows = { version = "=0.11.1", default-features = false, features = ["js", "svg"], optional = true }
 
 [dev-dependencies]
 async-trait = "0.1"

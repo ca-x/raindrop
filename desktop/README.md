@@ -13,7 +13,7 @@
 | Linux x64 / ARM64 | `x86_64-unknown-linux-gnu` / `aarch64-unknown-linux-gnu` | 解压运行 `./raindrop-desktop`，需 GTK 4.14+、ALSA 等运行库 |
 | Windows x64 | `x86_64-pc-windows-msvc` | 解压运行 `raindrop-desktop.exe` |
 | macOS 14+ Apple Silicon / Intel | `aarch64-apple-darwin` / `x86_64-apple-darwin` | 解压打开 `Raindrop Desktop.app` |
-| Android ARM64 / x86_64 | `android.apk` | 使用系统安装器安装同一个 APK |
+| Android 8+ ARM64 / x86_64 | `android.apk` | 使用系统安装器安装同一个 APK |
 
 桌面压缩包不是安装器，没有自动更新；Windows 未做发行签名，macOS 未做开发者签名和公证。
 Android 正式预览附件的签名证书 SHA-256：`34e569dc56631e01b4b6ed3f4ea60e556274742d2134f9bcf289fba12ef8714f`。不要将 CI 调试包当作发布包安装。
@@ -36,10 +36,10 @@ Android 正式预览附件的签名证书 SHA-256：`34e569dc56631e01b4b6ed3f4ea
 
 ## 本地构建
 
-界面使用 TypeScript / TSX、NSH 0.11.0、nsh-ui 和 Kubai 图标，不使用 WebView。
+界面使用 TypeScript / TSX、NSH 0.11.1、nsh-ui 和 Kubai 图标，不使用 WebView。
 Rust 通过原生模块在后台调用进程内的共享核心，不启动 HTTP 监听器。Web 构建产物是核心构建脚本的输入，不用于客户端渲染。
 
-在仓库根目录执行（Rust 1.100.1、NSH CLI 0.11.0、Node 26 / npm 12；Linux 还需 GTK 4 与 ALSA 开发包、pkg-config、Clang、CMake 和 Perl）：
+在仓库根目录执行（Rust 1.100.1、NSH CLI 0.11.1、Node 26 / npm 12；Linux 还需 GTK 4 与 ALSA 开发包、pkg-config、Clang、CMake 和 Perl）：
 
 ```sh
 npm --prefix web ci --ignore-scripts

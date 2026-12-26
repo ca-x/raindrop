@@ -91,7 +91,7 @@ function Options() {
           )}
         </Text>
       </If>
-      <Text class="text-muted-foreground text-xs">Raindrop 0.3.0 · NSH 0.11.0</Text>
+      <Text class="text-muted-foreground text-xs">Raindrop 0.3.0 · NSH 0.11.1</Text>
     </View>
   );
 }
