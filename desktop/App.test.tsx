@@ -17,7 +17,7 @@ const articles = ["First article", "Second article"].map((title, i) => ({
   isRead: false,
   isStarred: false,
 }));
-async function reader(phone = false, empty = false) {
+async function reader(phone = false, feeds = [feed]) {
   const calls: string[] = [];
   const app = await open("./App.tsx", {
     width: phone ? 390 : 1200,
@@ -31,11 +31,12 @@ async function reader(phone = false, empty = false) {
           switch (action) {
             case "open":
               return JSON.stringify({
-                data: { preferences: { theme: "System", language: "English" }, feeds: empty ? [] : [feed] },
+                data: { preferences: { theme: "System", language: "English" }, feeds },
               });
             case "entries":
+              if (args.search && !args.feed) throw new Error("Search requires a feed");
               return JSON.stringify({
-                data: { items: empty || args.search ? [] : articles, nextCursor: null },
+                data: { items: !feeds.length || args.search ? [] : articles, nextCursor: null },
               });
             case "entry":
               return JSON.stringify({ data: articles[Number(args.id)] });
@@ -54,10 +55,11 @@ async function reader(phone = false, empty = false) {
 }
 
 test("first use goes straight to a local subscription without connecting", async () => {
-  const { app, calls } = await reader(true, true);
+  const { app, calls } = await reader(true, []);
   await app.waitFor("Add your first feed");
   await app.press("text:Add feed");
-  await app.waitFor("id:feed-url");
+  await app.waitFor("label:Feed URL");
+  await app.type("label:Feed URL", feed.feedUrl);
   expect(calls.join(",")).toBe("open,entries");
 });
 test("keyboard navigation, local flags and search never fetch subscriptions again", async () => {
@@ -83,4 +85,27 @@ test("phone back returns to the queue, not a server login", async () => {
   await app.press("label:Back");
   await app.waitFor("First article");
   expect(app.shows("label:Back")).toBe(false);
+});
+
+test("search waits for a source before querying a multi-feed library", async () => {
+  const { app, calls } = await reader(true, [
+    feed,
+    { ...feed, feedId: "news", subscriptionId: "two", title: "Short news" },
+  ]);
+  await app.waitFor("First article");
+  await app.type("id:search", "missing");
+  await app.waitFor("Select a feed to search");
+  expect(calls.join(",")).toBe("open,entries");
+  await app.press("label:Short news");
+  await app.waitFor("No matches");
+  expect(calls.join(",")).toBe("open,entries,entries");
+});
+
+test("sync is opt-in and viewing the form does not make an import or a login", async () => {
+  const { app, calls } = await reader();
+  await app.waitFor("First article");
+  await app.press("label:Settings");
+  await app.press("label:Sync feed URLs");
+  await app.waitFor("label:Server URL");
+  expect(calls.join(",")).toBe("open,entries,connections");
 });

@@ -316,15 +316,19 @@ Raindrop 是使用 Rust、Axum、SeaORM 和 React 构建的自托管 RSS 阅读�
 
 ### 原生桌面开发预览（Linux）
 
-以下是 2026-11-11 运行 Rust NSH 桌面程序的真实窗口截图，使用隔离的本地资料库订阅 Rust Blog；不是 Web 页面或设计稿。窗口为 1200 × 800。macOS、Windows 尚待对应平台验证，不能以 Linux 截图代替验收。
+以下是 2026-12-26 在 Linux 运行 0.3.0 客户端的真实窗口，使用独立资料库订阅 Rust Blog，未连接 Raindrop 服务端。界面由 NSH 0.11.0 原生渲染，非 WebView。见[性能对比和本机验证](docs/native-reader-checks.md)。
 
-中文 · 浅色：原生三栏阅读、独立滚动与可调整面板。
+中文 · 浅色（1200 × 800）：订阅、文章列表和正文并排，支持在列表直接收藏。
 
 ![Raindrop Desktop 原生桌面端：中文浅色阅读界面](docs/assets/screenshots/native-desktop-light-zh.png)
 
 English · Dark：语言与主题即时切换，不重置搜索或当前阅读位置。
 
 ![Raindrop Desktop native reader in English with dark theme](docs/assets/screenshots/native-desktop-dark-en.png)
+
+窄窗（390 × 790）：单栏阅读，返回文章列表。这是 Linux 窄窗口，不是 Android 真机截图。
+
+![Raindrop 窄窗阅读](docs/assets/screenshots/native-desktop-narrow.png)
 
 外观设置在本机自动保存，支持简体中文 / English、跟随系统 / 浅色 / 深色；无需配置远端即可使用。
 

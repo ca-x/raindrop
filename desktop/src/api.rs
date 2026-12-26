@@ -247,6 +247,23 @@ impl Api {
         )?))
     }
 
+    // Dropping the last Api signals the core thread; that thread keeps the
+    // library lock until the database has actually closed.
+    #[cfg(test)]
+    pub(crate) fn restart(self, directory: &std::path::Path) -> Self {
+        drop(self);
+        let started = std::time::Instant::now();
+        loop {
+            match Self::isolated(directory.to_owned()) {
+                Ok(api) => return api,
+                Err(ApiError::LocalBusy) if started.elapsed() < Duration::from_secs(10) => {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                Err(error) => panic!("restart failed: {error}"),
+            }
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn isolated_speech(
         path: std::path::PathBuf,

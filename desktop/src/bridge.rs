@@ -232,8 +232,7 @@ mod tests {
             dispatch(&api, "entry", json!({"id":"../auth"})),
             Err(ApiError::Response)
         );
-        drop(api);
-        let api = Api::isolated(directory.path().into()).unwrap();
+        let api = api.restart(directory.path());
         let open = dispatch(&api, "open", json!({})).unwrap();
         assert_eq!(open["preferences"], prefs);
         assert_eq!(open["feeds"][0]["feedId"], sub["feedId"]);

@@ -31,6 +31,7 @@ Android 正式预览附件的签名证书 SHA-256：`34e569dc56631e01b4b6ed3f4ea
 
 ![中文浅色](../docs/assets/screenshots/native-desktop-light-zh.png)
 ![English dark](../docs/assets/screenshots/native-desktop-dark-en.png)
+![窄窗阅读（非 Android 真机）](../docs/assets/screenshots/native-desktop-narrow.png)
 ![本机设置](../docs/assets/screenshots/native-desktop-settings.png)
 
 ## 本地构建
@@ -46,6 +47,7 @@ npm --prefix web run build
 cd desktop
 nsh check
 nsh build --release
+nsh test App.test.tsx
 cargo test --locked --features standalone
 cargo run --locked --features standalone --release
 ```

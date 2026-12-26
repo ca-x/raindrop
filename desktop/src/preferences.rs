@@ -96,19 +96,7 @@ mod tests {
         assert!(crate::sync::profiles(&api).is_err());
         assert_eq!(Preferences::load(&local).unwrap(), preferences);
         drop(local);
-        drop(api);
-        let started = std::time::Instant::now();
-        let restarted = loop {
-            match Api::isolated(directory.path().to_path_buf()) {
-                Ok(api) => break api,
-                Err(ApiError::LocalBusy)
-                    if started.elapsed() < std::time::Duration::from_secs(10) =>
-                {
-                    std::thread::sleep(std::time::Duration::from_millis(10))
-                }
-                Err(error) => panic!("restart failed: {error}"),
-            }
-        };
+        let restarted = api.restart(directory.path());
         assert_eq!(
             Preferences::load(&restarted.local_core().unwrap()).unwrap(),
             preferences

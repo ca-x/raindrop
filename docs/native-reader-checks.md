@@ -1,0 +1,59 @@
+# Raindrop 0.3 原生阅读器验证记录
+
+## 长文本解析
+
+依赖升级时，`feedparser-rs` 0.7 默认在 Raindrop 的原始输入长度检查前处理 HTML，
+原测试预期 `SanitizedContentTooLong`，却得到 `ContentTooLong`。保留解析器结构限制，
+将正文清洗留给共享核心后，错误分类恢复，但一个边界测试仍花了三分多钟。
+
+在同一 Linux x86_64 主机上依次运行下列单项测试，Rust 1.100.1，未优化测试构建，
+计时取自测试程序本身，不含 Cargo 编译时间。两次均保留原断言且通过：
+
+```text
+# 0.7 解析选项修正后、清洗路径优化前
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 34 filtered out; finished in 209.83s
+# ammonia 4.1.11 + 清洗后无标记文本快速路径
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 34 filtered out; finished in 0.88s
+```
+
+该用例包含 300,000 个 `&` 转义膨胀、4,097 字节图片说明和越界图片宽度。
+约 **238 倍**是这一组输入的单次测量比值，不是整机、普通文章或相对旧发行版的提速承诺。
+旧路径中 HTML 序列化和后续的图片元数据检查都消耗大量时间。现在仍先清洗，
+只有确认序列化结果不含 `<` 后才跳过图片扫描和第二次属性处理，并检查转义后的字节数。
+带标记的文章仍做图片来源、数量、说明和尺寸等检查。
+
+在仓库根目录复测：
+
+```sh
+cargo test --locked --all-features --test feed_parse_sanitize \
+  sanitizer_limit_errors_map_to_stable_feed_parse_categories -- --exact
+```
+
+## 本机阅读与持久化
+
+使用独立应用目录启动 Linux 原生窗口，未配置 Raindrop 服务器。
+粘贴 `https://blog.rust-lang.org/feed.xml` 后出现 10 篇文章；在第一篇按 `M`、`S`，
+未读从 10 变为 9，收藏该篇。对同一个本机 SQLite 文件执行只读查询：
+
+```sql
+SELECT count(*) FROM subscriptions; -- 1
+SELECT count(*) FROM entries; -- 10
+SELECT read_override, is_starred, count(*) FROM entry_states GROUP BY 1, 2; -- 1 | 1 | 1
+PRAGMA quick_check; -- ok
+```
+
+客户端只把订阅地址同步作为可选操作。`desktop/src/sync/tests.rs` 通过本机测试服务器验证：
+上游不接受来自阅读器的文章与配置访问；丢失响应后可核对但不能重复创建，退订不在下次导入时复活。
+这些测试不替代实际设备安装、播放或断电恢复验证。
+
+
+关闭并重新启动原生程序，复查文章、未读数、收藏和主题后截图：
+[中文三栏](assets/screenshots/native-desktop-light-zh.png) · [英文三栏](assets/screenshots/native-desktop-dark-en.png) · [单栏正文](assets/screenshots/native-desktop-narrow.png) · [本机设置](assets/screenshots/native-desktop-settings.png)。
+这些是 Linux 窗口，不是手机或其它系统的安装验证。
+
+## 交互回归
+
+`cd desktop && nsh test App.test.tsx` 使用原生 headless runner 和模拟的 `Reader.command`：
+首次添加订阅、快捷键和标记、窄屏返回、多源搜索、手动同步入口共 5 项通过。
+打开同步页只读本机连接列表，不登录、不导入；多源查询在选定订阅前不请求文章。
+真实 Rust 桥接、重启保留和远端访问限制另外由 `cargo test --locked --features standalone` 验证。

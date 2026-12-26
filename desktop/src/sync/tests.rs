@@ -263,17 +263,7 @@ fn local_database_and_journal_survive_restart_and_enforce_single_instance() {
         Api::isolated(directory.path().to_path_buf()),
         Err(ApiError::LocalBusy)
     ));
-    drop(api);
-    let started = std::time::Instant::now();
-    let restarted = loop {
-        match Api::isolated(directory.path().to_path_buf()) {
-            Ok(api) => break api,
-            Err(ApiError::LocalBusy) if started.elapsed() < std::time::Duration::from_secs(10) => {
-                std::thread::sleep(std::time::Duration::from_millis(10))
-            }
-            Err(error) => panic!("restart failed: {error}"),
-        }
-    };
+    let restarted = api.restart(directory.path());
     assert_eq!(
         restarted.subscriptions().unwrap()[0].subscription_id,
         subscription.subscription_id
@@ -408,17 +398,7 @@ fn staged_import_survives_restart_and_unsubscribe_before_binding_never_resurrect
     assert_eq!(profiles(&api).unwrap().pending_imports.len(), 1);
     assert!(profiles(&api).unwrap().links.is_empty());
     drop(core);
-    drop(api);
-    let started = std::time::Instant::now();
-    let restarted = loop {
-        match Api::isolated(directory.path().to_path_buf()) {
-            Ok(api) => break api,
-            Err(ApiError::LocalBusy) if started.elapsed() < std::time::Duration::from_secs(10) => {
-                std::thread::sleep(std::time::Duration::from_millis(10))
-            }
-            Err(error) => panic!("restart failed: {error}"),
-        }
-    };
+    let restarted = api.restart(directory.path());
     unsubscribe(&restarted, &subscription.subscription_id).unwrap();
     let core = restarted.local_core().unwrap();
     core.block_on(
