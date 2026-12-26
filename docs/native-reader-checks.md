@@ -46,7 +46,6 @@ PRAGMA quick_check; -- ok
 上游不接受来自阅读器的文章与配置访问；丢失响应后可核对但不能重复创建，退订不在下次导入时复活。
 这些测试不替代实际设备安装、播放或断电恢复验证。
 
-
 关闭并重新启动原生程序，复查文章、未读数、收藏和主题后截图：
 [中文三栏](assets/screenshots/native-desktop-light-zh.png) · [英文三栏](assets/screenshots/native-desktop-dark-en.png) · [单栏正文](assets/screenshots/native-desktop-narrow.png) · [本机设置](assets/screenshots/native-desktop-settings.png)。
 这些是 Linux 窗口，不是手机或其它系统的安装验证。
@@ -57,3 +56,45 @@ PRAGMA quick_check; -- ok
 首次添加订阅、快捷键和标记、窄屏返回、多源搜索、手动同步入口共 5 项通过。
 打开同步页只读本机连接列表，不登录、不导入；多源查询在选定订阅前不请求文章。
 真实 Rust 桥接、重启保留和远端访问限制另外由 `cargo test --locked --features standalone` 验证。
+
+## 断网冷启动（Linux，NSH 0.11.1，2026-12-26）
+
+关闭旧版应用，使用原资料库副本和新的 Linux 网络命名空间启动 0.3.0（`unshare -Urn`）。
+此时只有未启用的回环接口，无外网路由，也无法连接宿主自己的 localhost。
+切到英文深色模式，按 `J` 打开第二篇，使用 `M`、`S` 后关闭进程，再次断网启动，打开收藏夹和第二篇正文。
+[第二次断网启动后的窗口](assets/screenshots/rss-offline.png)中，未读从 9 减到 8，两篇收藏均保留。
+
+```text
+$ ip -brief link
+lo               DOWN           00:00:00:00:00:00 <LOOPBACK>
+$ ip route get 1.1.1.1
+RTNETLINK answers: Network is unreachable
+
+# 对重启后的资料库执行上文的只读查询，分别为文章总数、(已读, 收藏, 条数)、订阅数和校验结果
+entries: 10
+state: [(1, 1, 2)]
+subscriptions: 1
+SQLite quick_check: ok
+```
+
+## 线上订阅源与增量刷新（2026-12-26）
+
+对 IT 之家公开 RSS 使用临时 SQLite 资料库、生产抓取与去重逻辑，第一次抓取 60 条，
+第二次请求服务方返回 304，不新增重复文章。条数和状态随订阅源变化，并非固定断言。
+
+```text
+# 复测命令：RAINDROP_LIVE_RSS_SMOKE=1 cargo test --locked --all-features --test live_rss_ithome -- --ignored --nocapture
+live RSS observation date=2026-12-26 count=60 first_status=SUCCESS second_status=NOT_MODIFIED second_http=Some(304) new_on_refresh=0
+test ithome_feed_securely_ingests_and_deduplicates ... ok
+```
+
+## 从上一版升级（Linux x86_64）
+
+现场下载 [0.2.3 预览版](https://github.com/ca-x/raindrop/releases/tag/raindrop-desktop-v0.2.3)，
+校验 Linux x86_64 ZIP 的 SHA-256 为 `674c37df9ab8acfe843c00b302b782327d24c101dbdde7595008e9f1aca05428`。
+在独立目录中用 0.2.3 添加 Rust Blog 并将首篇设为已读和收藏。退出、备份资料库，
+在隔离网络中用原目录的副本启动 0.3.0（`7d07446`，Linux 调试构建，NSH 0.11.1）。两次查询均为 1 个订阅、10 篇文章、1 篇已读并收藏，`quick_check` 均为 `ok`。
+
+| [0.2.3，NSH 0.4.0](assets/screenshots/rss-previous-023.png) | [0.3.0 候选，NSH 0.11.1](assets/screenshots/native-desktop-light-zh.png) |
+|---|---|
+| ![升级前](assets/screenshots/rss-previous-023.png) | ![断网升级后](assets/screenshots/native-desktop-light-zh.png) |
