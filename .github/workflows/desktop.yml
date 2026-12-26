@@ -234,14 +234,18 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: bash desktop/android.sh sign
-      - name: Publish separate desktop prerelease
+      - name: Publish the native reader without replacing the server's Latest release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
           test "$(find . -name '*.zip' | wc -l)" -eq 5
+          test "$(find . -name '*.apk' | wc -l)" -eq 1
           sha256sum raindrop-desktop-*.zip raindrop-desktop-*.apk > SHA256SUMS
+          version=${GITHUB_REF_NAME#raindrop-desktop-v}
+          flags=(--latest=false)
+          if [[ ${version%%+*} == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" raindrop-desktop-*.zip raindrop-desktop-*.apk SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "Raindrop Desktop ${GITHUB_REF_NAME#raindrop-desktop-v}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" \
+            --title "Raindrop Desktop $version" \
             --notes-file ../desktop/RELEASE.md

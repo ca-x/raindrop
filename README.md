@@ -2,7 +2,7 @@
 
 Raindrop 是使用 Rust、Axum、SeaORM 和 React 构建的自托管 RSS 阅读器。它提供安全的 Feed 抓取与正文清洗、分类管理、未读与收藏状态、Feed 内搜索、批量已读、键盘导航、响应式阅读界面，以及 SQLite、PostgreSQL、MySQL 三种数据库支持。生产 Web 界面会嵌入单个 Rust 可执行文件。
 
-另有独立的 [Raindrop 原生阅读器预览](desktop/README.md)：NSH 0.11.1 + TypeScript / TSX + nsh-ui，不使用 WebView，本地阅读无需外部服务或 Docker；支持中英文与浅色、深色、跟随系统主题。桌面版本独立使用 `raindrop-desktop-v*` tag，当前不等同于 Web 全功能版。
+另有独立的 [Raindrop 原生阅读器](desktop/README.md)（[下载 0.3.0 正式版](https://github.com/ca-x/raindrop/releases/tag/raindrop-desktop-v0.3.0)）：NSH 0.11.1 + TypeScript / TSX + nsh-ui，不使用 WebView，本地阅读无需外部服务或 Docker；支持中英文与浅色、深色、跟随系统主题。桌面版本独立使用 `raindrop-desktop-v*` tag，当前不等同于 Web 全功能版。
 
 ## v0.8.4
 
@@ -314,7 +314,7 @@ Raindrop 是使用 Rust、Axum、SeaORM 和 React 构建的自托管 RSS 阅读�
 
 ![手机深色模式：手动选择 Edge 或 OpenAI 音色](docs/assets/screenshots/speech-voices-mobile-dark.png)
 
-### 原生桌面开发预览（Linux）
+### 原生客户端（Linux）
 
 以下是 2026-12-26 在 Linux 运行 0.3.0 客户端的真实窗口，使用独立资料库订阅 Rust Blog，未连接 Raindrop 服务端。界面由 NSH 0.11.1 原生渲染，非 WebView。见[性能对比和本机验证](docs/native-reader-checks.md)。
 
@@ -336,9 +336,9 @@ English · Dark：语言与主题即时切换，不重置搜索或当前阅读�
 
 本地资料库独立运行；可选服务器仅用于手动导入或发送订阅地址，**不同步文章、阅读状态、分类或 AI 配置**。详见 [桌面能力与限制](desktop/README.md) 和 [数据库与恢复设计](docs/desktop-storage.md)。
 
-### Android 预览（Android 15 模拟器）
+### Android 客户端（Android 15 模拟器）
 
-安装 NSH 0.11.1 双架构 CI 预览包，首次离线打开，联网订阅 Rust Blog，阅读并收藏后强制停止进程；打开飞行模式再次启动，列表和正文仍可读。下面是模拟器截屏，不是桌面缩放或 ARM 真机实测。[复测记录](docs/native-reader-checks.md)
+安装 NSH 0.11.1 双架构 CI 测试包，首次离线打开，联网订阅 Rust Blog，阅读并收藏后强制停止进程；打开飞行模式再次启动，列表和正文仍可读。下面是模拟器截屏，不是桌面缩放或 ARM 真机实测。[复测记录](docs/native-reader-checks.md)
 
 <p>
   <img width="30%" src="docs/assets/screenshots/rss-android-boot.png" alt="断网首次打开：从一个订阅开始">

@@ -2,11 +2,11 @@
 
 **不需要部署服务器，不用登录。** 选择「添加订阅」，粘贴 RSS 或 Atom 地址，回车确认。
 设备直接抓取订阅，断网后仍可阅读已保存的文章、标记已读和收藏。抓新内容需要网络。
-这是独立于 Web 的开发预览，沿用 `raindrop-desktop-v*` 发布通道和原桌面资料库。
+客户端独立于 Web 版发布，沿用 `raindrop-desktop-v*` 发布通道和原桌面资料库。
 
 ## 安装
 
-从 [Releases](https://github.com/ca-x/raindrop/releases) 选择 Raindrop Desktop 预览版，依系统和 CPU 下载，使用同页的 `SHA256SUMS` 校验。
+从 [Raindrop Desktop 0.3.0 正式版](https://github.com/ca-x/raindrop/releases/tag/raindrop-desktop-v0.3.0) 依系统和 CPU 下载，使用同页的 `SHA256SUMS` 校验。仓库的 Latest 入口留给服务端。
 
 | 系统 | 文件名标识 | 打开方式 |
 | --- | --- | --- |
@@ -16,7 +16,7 @@
 | Android 8+ ARM64 / x86_64 | `android.apk` | 使用系统安装器安装同一个 APK |
 
 桌面压缩包不是安装器，没有自动更新；Windows 未做发行签名，macOS 未做开发者签名和公证。
-Android 正式预览附件的签名证书 SHA-256：`34e569dc56631e01b4b6ed3f4ea60e556274742d2134f9bcf289fba12ef8714f`。不要将 CI 调试包当作发布包安装。
+Android 正式版签名证书 SHA-256：`34e569dc56631e01b4b6ed3f4ea60e556274742d2134f9bcf289fba12ef8714f`。不要将 CI 调试包当作发布包安装。
 
 ## 阅读与同步
 
@@ -56,4 +56,4 @@ Android 使用 SDK 36、NDK r27d、NSH Android 组件。在仓库根目录运行
 
 ## English
 
-Open the app, choose **Add feed** and paste a feed URL. No account, Docker or Raindrop server is required. Saved articles, read flags and stars stay on this device. In **Settings → Sync feed URLs**, you can import remote URLs or explicitly queue and review local URLs for upload. This is not two-way article sync. Check URLs for private tokens. Read-aloud uses the voice provider you configure on this device. Desktop previews are portable, unsigned archives; use the release-signed APK on Android.
+Open the app, choose **Add feed** and paste a feed URL. No account, Docker or Raindrop server is required. Saved articles, read flags and stars stay on this device. In **Settings → Sync feed URLs**, you can import remote URLs or explicitly queue and review local URLs for upload. This is not two-way article sync. Check URLs for private tokens. Read-aloud uses the voice provider you configure on this device. Desktop packages are portable, unsigned archives; use the release-signed APK on Android.

@@ -1,4 +1,4 @@
-## Raindrop 0.3.0 · 本地优先阅读器预览版
+## Raindrop Desktop 0.3.0 正式版 · 本地优先 RSS 阅读器
 
 打开后直接添加 RSS / Atom 地址。不需要账户、Docker 或 Raindrop 服务端。旧版桌面用户请先退出程序、备份本机资料库，再替换应用。
 
@@ -14,5 +14,7 @@
 - Android 8+：`android.apk`，支持 arm64-v8a 和 x86_64。签名证书 SHA-256：`34e569dc56631e01b4b6ed3f4ea60e556274742d2134f9bcf289fba12ef8714f`。
 
 请核对 `SHA256SUMS`。桌面附件为便携 ZIP，未做 Windows 发行签名或 macOS 开发者签名与公证。不是 Web 完整功能版，也不提供自动双向同步。
+
+[安装与使用](https://github.com/ca-x/raindrop/blob/main/desktop/README.md) · [升级对比、离线截图与性能实测](https://github.com/ca-x/raindrop/blob/main/docs/native-reader-checks.md)
 
 **English:** Native local-first RSS reader for Linux, Windows, macOS and Android. Start with a feed URL, no server required. Optional sync exchanges only feed URLs on your request. Download the ZIP for your CPU or the signed Android APK. Back up your library before upgrading.
