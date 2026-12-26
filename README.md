@@ -336,6 +336,16 @@ English · Dark：语言与主题即时切换，不重置搜索或当前阅读�
 
 本地资料库独立运行；可选服务器仅用于手动导入或发送订阅地址，**不同步文章、阅读状态、分类或 AI 配置**。详见 [桌面能力与限制](desktop/README.md) 和 [数据库与恢复设计](docs/desktop-storage.md)。
 
+### Android 预览（Android 15 模拟器）
+
+安装 NSH 0.11.1 双架构 CI 预览包，首次离线打开，联网订阅 Rust Blog，阅读并收藏后强制停止进程；打开飞行模式再次启动，列表和正文仍可读。下面是模拟器截屏，不是桌面缩放或 ARM 真机实测。[复测记录](docs/native-reader-checks.md)
+
+<p>
+  <img width="30%" src="docs/assets/screenshots/rss-android-boot.png" alt="断网首次打开：从一个订阅开始">
+  <img width="30%" src="docs/assets/screenshots/rss-android-cold.png" alt="飞行模式重启后，已读和收藏保留">
+  <img width="30%" src="docs/assets/screenshots/rss-android-offline.png" alt="Android 离线阅读 Rust Blog">
+</p>
+
 ### v0.7.0：订阅操作与 MCP 接入
 
 当前订阅操作收进文章列表「…」菜单；以下为新版生产构建的自动化测试场景，使用演示订阅数据。

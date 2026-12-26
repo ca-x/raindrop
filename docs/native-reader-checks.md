@@ -98,3 +98,47 @@ test ithome_feed_securely_ingests_and_deduplicates ... ok
 | [0.2.3，NSH 0.4.0](assets/screenshots/rss-previous-023.png) | [0.3.0 候选，NSH 0.11.1](assets/screenshots/native-desktop-light-zh.png) |
 |---|---|
 | ![升级前](assets/screenshots/rss-previous-023.png) | ![断网升级后](assets/screenshots/native-desktop-light-zh.png) |
+
+## NSH 0.11.0 → 0.11.1 首篇可见时间（2026-12-26）
+
+分别下载两次主分支 CI 的 Linux x86_64 便携 ZIP（非 tag 构建）。在同一台机器、同一个 1200 × 800 X11 窗口环境下，
+用 `unshare -Urn` 隔离网络，每次复制同一份 0.2.3 资料库（1 个订阅、10 篇文章）。两版各预热一次，然后交替先后顺序，各启动 12 次。
+从创建进程前开始用单调时钟计时，每隔约 5 ms 读取一次列表首行的标题与摘要区域（左上角 241,143，245 × 43 像素），
+直到完整匹配预热时该区域的像素；两版的目标像素一致。每次启动均为新进程，系统缓存已预热。
+
+| 构建 | 中位数 | 范围 | 首行出现时 RSS 中位数 |
+| --- | ---: | ---: | ---: |
+| [0.11.0 · 3cecec2](https://github.com/ca-x/raindrop/actions/runs/51936838691/job/160579867695) | 157.6 ms | 133.2–186.7 ms | 136,360 KiB |
+| [0.11.1 · 7d07446](https://github.com/ca-x/raindrop/actions/runs/51943352732/job/160600677571) | 147.2 ms | 125.9–173.2 ms | 136,436 KiB |
+
+```text
+0.11.0 ms: 173.4 133.2 141.8 146.9 149.1 163.0 148.2 152.2 167.6 170.0 163.6 186.7
+0.11.1 ms: 153.5 125.9 168.3 147.2 142.0 132.3 173.2 147.2 147.1 169.7 151.9 137.6
+```
+
+本轮中位数相差 10.4 ms，样本区间重叠，常驻内存基本持平。这只反映这台机器加载小型本地资料库的表现，不包括网络抓取，也不能推断所有设备都更快。
+
+## Android 15 模拟器（NSH 0.11.1，2026-12-26）
+
+使用 [CI 的 Android 开发包](https://github.com/ca-x/raindrop/actions/runs/51943352732/job/160598880263)
+（`7d07446`，调试证书，不是正式签名的 Release 附件）。`aapt` 显示应用版本 0.3.0，
+最低 API 26，目标 API 36，包含 arm64-v8a 和 x86_64。本次运行平台为 AOSP API 35 x86_64、1080 × 2256。
+
+1. `adb install` 返回 `Success`。飞行模式下打开，直接进入[添加订阅](assets/screenshots/rss-android-boot.png)。
+2. 恢复网络，输入 `https://blog.rust-lang.org/feed.xml`，打开首篇，标记已读、收藏，系统返回键回到列表。
+3. `adb shell am force-stop io.github.cax.raindrop`，开启飞行模式，关闭 Wi-Fi 与移动数据，路由表为空。
+4. 再次启动，进程 PID 由 1776 变为 2190。首篇[已读与收藏](assets/screenshots/rss-android-cold.png)保留，能打开[离线正文](assets/screenshots/rss-android-offline.png)，[订阅栏](assets/screenshots/rss-android-sources.png)显示 9 篇未读。
+5. 保持飞行模式，在收藏中搜索 `Announcingzzz`，[没有结果](assets/screenshots/rss-android-notfound.png)；删去 `zzz`，[首篇重新出现](assets/screenshots/rss-android-searchmatch.png)。
+
+```text
+$ adb shell am start -W -n io.github.cax.raindrop/com.longbridge.nsh.AppActivity
+Starting: Intent { cmp=io.github.cax.raindrop/com.longbridge.nsh.AppActivity }
+Status: ok
+LaunchState: COLD
+Activity: io.github.cax.raindrop/com.longbridge.nsh.AppActivity
+TotalTime: 433
+WaitTime: 440
+Complete
+```
+
+以上是单次 Android Activity 的启动计时，不是完成加载的耗时，也不代表真机性能。
