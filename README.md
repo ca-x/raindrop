@@ -4,6 +4,11 @@ Raindrop 是使用 Rust、Axum、SeaORM 和 React 构建的自托管 RSS 阅读�
 
 另有独立的 [Raindrop 原生阅读器](desktop/README.md)（[下载 0.3.0 正式版](https://github.com/ca-x/raindrop/releases/tag/raindrop-desktop-v0.3.0)）：NSH 0.11.1 + TypeScript / TSX + nsh-ui，不使用 WebView，本地阅读无需外部服务或 Docker；支持中英文与浅色、深色、跟随系统主题。桌面版本独立使用 `raindrop-desktop-v*` tag，当前不等同于 Web 全功能版。
 
+## v0.8.5
+
+- 刷新订阅时，纯文本长文章不再重复清洗或扫描图片。带有 HTML 标记的文章仍会检查图片来源、数量和尺寸。
+- 升级 RSS 解析器和 Web 构建依赖。现有实例可直接升级，无需迁移数据库。[完整发布说明](docs/releases/v0.8.5.md)
+
 ## v0.8.4
 
 - 正文段落应用阅读设置里的字体和字号，标题下集中显示来源、作者和发布时间。
