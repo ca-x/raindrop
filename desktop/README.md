@@ -50,7 +50,7 @@ cargo test --locked --features standalone
 cargo run --locked --features standalone --release
 ```
 
-Android 使用 SDK 36、NDK 27.2、NSH Android 组件。在仓库根目录运行 `bash desktop/android.sh build` 仅生成开发包。发布流程单独签名并核对证书、权限和 ABI。
+Android 使用 SDK 36、NDK r27d、NSH Android 组件。在仓库根目录运行 `bash desktop/android.sh build` 仅生成开发包。发布流程单独签名并核对证书、权限和 ABI。
 
 ## English
 

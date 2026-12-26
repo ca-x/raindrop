@@ -162,16 +162,18 @@ jobs:
           toolchain: 1.100.1
           targets: aarch64-linux-android,x86_64-linux-android
       - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libasound2-dev pkg-config clang cmake perl
-      - run: bash desktop/install-nsh.sh
+      - run: bash desktop/install-nsh.sh android
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: desktop-core-resources
           path: web/dist
-      - name: Install Android toolchain
+      - name: Select Android SDK and NDK
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          nsh component add android
+          ndk=27.3.13750724
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || ! -d "$ANDROID_HOME/ndk/$ndk" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;$ndk"
+          fi
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
       - if: github.ref_type != 'tag'
         run: bash desktop/android.sh build
       - if: github.ref_type == 'tag'
@@ -203,7 +205,10 @@ jobs:
           pattern: desktop-package-*
           path: dist
           merge-multiple: true
-      - run: sdkmanager "build-tools;36.0.0"
+      - run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          fi
       - name: Sign and verify Android with the pinned release certificate
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
