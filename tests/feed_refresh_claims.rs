@@ -733,7 +733,7 @@ async fn sqlite_system_transitions_are_explicit_and_state_checked() {
     let claim = repository
         .claim_due(ClaimRequest {
             owner: "worker-lease-lost".to_owned(),
-            lease_duration: Duration::from_millis(40),
+            lease_duration: Duration::from_secs(30),
         })
         .await
         .expect("claim should not fail")
@@ -742,7 +742,16 @@ async fn sqlite_system_transitions_are_explicit_and_state_checked() {
         repository.record_lease_lost(&claim.run_id).await,
         Err(RefreshRepositoryError::InvalidTransition)
     ));
-    tokio::time::sleep(Duration::from_millis(80)).await;
+    // Expire the lease explicitly: SQLite and a busy runner can take more
+    // than a short test lease just to complete the first assertion.
+    feed::ActiveModel {
+        id: Set(FEED_ID.to_owned()),
+        lease_until: Set(Some(OffsetDateTime::now_utc() - time::Duration::minutes(1))),
+        ..Default::default()
+    }
+    .update(&database)
+    .await
+    .expect("test lease should expire");
     repository
         .record_lease_lost(&claim.run_id)
         .await
