@@ -12,7 +12,6 @@ use zeroize::Zeroizing;
 #[derive(Default)]
 struct Mock {
     subscriptions: Vec<Subscription>,
-    categories: Vec<serde_json::Value>,
     posts: usize,
     lose_ack: bool,
     repeat_cursor: bool,
@@ -108,11 +107,6 @@ async fn dispatch(
                 None
             };
             serde_json::json!({"items":state.subscriptions, "nextCursor":cursor, "padding":"x".repeat(state.page_padding)})
-        }
-        (Method::GET, "/api/v1/categories") => serde_json::json!({"items":state.categories}),
-        (Method::GET, "/api/v1/ai/providers") => serde_json::json!({"items":[]}),
-        (Method::GET, "/api/v1/ai/config") => {
-            serde_json::json!({"pluginState":"DISABLED","config":null})
         }
         (Method::POST, "/api/v1/subscriptions") => {
             let input: serde_json::Value = serde_json::from_slice(&body).unwrap();
@@ -299,8 +293,6 @@ fn hundred_subscription_import_is_atomic_and_recovery_preserves_metadata() {
     let profile = connect(&api, &remote, "reader".into()).unwrap();
     {
         let mut mock = server.state.lock().unwrap();
-        mock.categories
-            .push(serde_json::json!({"categoryId":"category-1", "title":"News & <Ideas>"}));
         mock.subscriptions = (0..100)
             .map(|index| {
                 let mut subscription = sample(
@@ -318,18 +310,13 @@ fn hundred_subscription_import_is_atomic_and_recovery_preserves_metadata() {
     assert_eq!(report.added, 100);
     let subscriptions = api.subscriptions().unwrap();
     assert_eq!(subscriptions.len(), 100);
-    assert_eq!(
-        subscriptions[0].title_override.as_deref(),
-        Some("Title 0 & <\"quoted\">")
-    );
-    assert_eq!(
+    assert!(
         subscriptions
             .iter()
-            .filter_map(|subscription| subscription.category_id.as_ref())
-            .collect::<HashSet<_>>()
-            .len(),
-        1
+            .all(|s| s.title_override.is_none() && s.category_id.is_none())
     );
+    let document = serde_json::to_string(&profiles(&api).unwrap()).unwrap();
+    assert!(!document.contains("quoted") && !document.contains("category-1"));
     let core = api.local_core().unwrap();
     let mut journal = profiles(&api).unwrap();
     journal.links.clear();
@@ -340,15 +327,13 @@ fn hundred_subscription_import_is_atomic_and_recovery_preserves_metadata() {
 }
 
 #[test]
-fn failed_import_rolls_back_categories_and_metadata_before_retry() {
+fn failed_url_import_rolls_back_before_retry() {
     let (_directory, api) = local();
     let server = Server::new();
     let remote = server.login();
     let profile = connect(&api, &remote, "reader".into()).unwrap();
     {
         let mut mock = server.state.lock().unwrap();
-        mock.categories
-            .push(serde_json::json!({"categoryId":"category-1", "title":"News"}));
         for (index, title) in ["first", "reject"].into_iter().enumerate() {
             let mut subscription = sample(
                 &format!("remote-{index}"),
@@ -360,7 +345,7 @@ fn failed_import_rolls_back_categories_and_metadata_before_retry() {
         }
     }
     let core = api.local_core().unwrap();
-    core.block_on(core.database.execute_unprepared("CREATE TRIGGER fail_import BEFORE INSERT ON subscriptions WHEN NEW.title_override = 'reject' BEGIN SELECT RAISE(ABORT, 'fixture'); END")).unwrap();
+    core.block_on(core.database.execute_unprepared("CREATE TRIGGER fail_import BEFORE INSERT ON subscriptions WHEN (SELECT count(*) FROM subscriptions) = 1 BEGIN SELECT RAISE(ABORT, 'fixture'); END")).unwrap();
     assert!(import(&api, &remote, &profile.id).is_err());
     assert!(api.subscriptions().unwrap().is_empty());
     assert!(
@@ -377,8 +362,8 @@ fn failed_import_rolls_back_categories_and_metadata_before_retry() {
         api.subscriptions()
             .unwrap()
             .iter()
-            .filter(|subscription| subscription.category_id.is_some()
-                && subscription.title_override.is_some())
+            .filter(|subscription| subscription.category_id.is_none()
+                && subscription.title_override.is_none())
             .count(),
         2
     );
@@ -470,4 +455,34 @@ fn remote_pagination_has_page_cursor_and_cumulative_response_budgets() {
     }
     assert_eq!(remote.subscriptions().unwrap_err(), ApiError::Response);
     assert!(server.state.lock().unwrap().subscription_pages <= 32);
+}
+
+#[test]
+fn remote_transport_refuses_content_flags_and_provider_settings() {
+    use crate::api::EntryPatch;
+    let server = Server::new();
+    let remote = server.login();
+    for path in [
+        "api/v1/plugins/tts",
+        "api/v1/entries",
+        "api/v1/categories",
+        "api/v1/ai",
+    ] {
+        assert_eq!(
+            remote.read::<serde_json::Value>(path),
+            Err(ApiError::Forbidden)
+        );
+    }
+    assert_eq!(remote.entry("123"), Err(ApiError::Forbidden));
+    assert!(matches!(
+        remote.patch(
+            "123",
+            EntryPatch {
+                is_read: Some(true),
+                is_starred: None
+            }
+        ),
+        Err(ApiError::Forbidden)
+    ));
+    assert_eq!(remote.refresh("123"), Err(ApiError::Forbidden));
 }

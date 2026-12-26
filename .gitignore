@@ -41,3 +41,4 @@ web/test-results/
 
 # OS metadata
 .DS_Store
+/desktop/.nsh/

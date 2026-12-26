@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "nsh-icon",
+      "version": "0.2.6",
+      "source": "crates.io",
+      "checksum": "sha256-706260762cf2f8160fbbcb63ee2af6ca8396ad118337844c446c7ba31a161004",
+      "dir": "nsh-icon/0.2.6",
+      "module": "nsh-icon"
+    },
+    {
+      "name": "nsh-icon-kubai",
+      "version": "0.2.6",
+      "source": "crates.io",
+      "checksum": "sha256-aab3c1701a7750aaa0dd5d0c84d9f4ac902ffd2890ffe70775b461c3474070ba",
+      "dir": "nsh-icon-kubai/0.2.6",
+      "module": "nsh-icon-kubai/native",
+      "exports": {
+        "nsh-icon-kubai": "tsx/index.ts"
+      },
+      "dependencies": [
+        "nsh-icon"
+      ]
+    },
+    {
+      "name": "nsh-ui",
+      "version": "0.2.0",
+      "source": "git+https://github.com/native-shell/nsh-ui?rev=eecc489a88380abb39e5d07a77f4a8a261301714",
+      "commit": "eecc489a88380abb39e5d07a77f4a8a261301714",
+      "dir": "github.com/native-shell/nsh-ui/eecc489a8838",
+      "module": "nsh-ui"
+    }
+  ]
+}

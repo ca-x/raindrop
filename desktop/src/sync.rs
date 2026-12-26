@@ -1,5 +1,5 @@
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -16,62 +16,13 @@ use crate::{
 #[cfg(test)]
 mod tests;
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ProviderRef {
-    pub(crate) provider_id: String,
-    pub(crate) display_name: String,
-    pub(crate) kind: String,
-    pub(crate) model: String,
-    pub(crate) is_enabled: bool,
-    pub(crate) revision: u64,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct AiConfig {
-    pub(crate) plugin_state: String,
-    pub(crate) config: Option<AiOptions>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct AiOptions {
-    pub(crate) revision: u64,
-    pub(crate) is_enabled: bool,
-    pub(crate) summary: AiAction,
-    pub(crate) translation: AiAction,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct AiAction {
-    pub(crate) enabled: bool,
-    pub(crate) provider_id: String,
-    pub(crate) max_output_tokens: u32,
-    pub(crate) style: Option<String>,
-    pub(crate) default_target_locale: Option<String>,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct Profile {
     pub(crate) id: String,
     pub(crate) address: String,
     pub(crate) user_id: String,
     pub(crate) username: String,
-    pub(crate) providers: Vec<ProviderRef>,
-    pub(crate) ai: AiConfig,
     pub(crate) last_import: Option<u64>,
-}
-
-impl Profile {
-    pub(crate) fn label(&self) -> String {
-        let host = url::Url::parse(&self.address)
-            .ok()
-            .and_then(|url| url.host_str().map(str::to_owned))
-            .unwrap_or_default();
-        format!("{} · {}", self.username, host)
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -80,7 +31,6 @@ struct Link {
     remote_id: String,
     local_id: String,
     feed_hash: String,
-    remote: Subscription,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -89,17 +39,6 @@ pub(crate) enum IntentStatus {
     Unknown,
     Confirmed,
     Canceled,
-}
-
-impl IntentStatus {
-    pub(crate) fn label(&self) -> &'static str {
-        match self {
-            Self::Ready => "等待推送",
-            Self::Unknown => "结果未知 · 需核对",
-            Self::Confirmed => "已推送",
-            Self::Canceled => "已取消",
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -213,8 +152,6 @@ pub(crate) fn connect(api: &Api, remote: &Api, username: String) -> Result<Profi
         address,
         user_id: remote.user_id.clone(),
         username,
-        providers: Vec::new(),
-        ai: AiConfig::default(),
         last_import: None,
     };
     journal.profiles.push(profile.clone());
@@ -222,7 +159,7 @@ pub(crate) fn connect(api: &Api, remote: &Api, username: String) -> Result<Profi
     Ok(profile)
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize)]
 pub(crate) struct ImportReport {
     pub(crate) added: usize,
     pub(crate) linked: usize,
@@ -241,7 +178,7 @@ pub(crate) fn import(api: &Api, remote: &Api, profile_id: &str) -> Result<Import
         .cloned()
         .ok_or(ApiError::Response)?;
     verify_identity(&profile, remote)?;
-    let mut subscriptions = remote.subscriptions()?;
+    let subscriptions = remote.subscriptions()?;
     let mut ids = HashSet::new();
     let mut hashes = HashSet::new();
     for subscription in &subscriptions {
@@ -250,40 +187,22 @@ pub(crate) fn import(api: &Api, remote: &Api, profile_id: &str) -> Result<Import
             || !ids.insert(subscription.subscription_id.clone())
             || subscription.subscription_id.is_empty()
             || subscription.subscription_id.len() > 256
-            || subscription
-                .title_override
-                .as_ref()
-                .is_some_and(|title| title.len() > 200 || title.chars().any(char::is_control))
         {
             return Err(ApiError::Response);
         }
     }
-    #[derive(Deserialize)]
-    struct Providers {
-        items: Vec<ProviderRef>,
-    }
-    #[derive(Deserialize)]
-    struct Categories {
-        items: Vec<Category>,
-    }
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Category {
-        category_id: String,
-        title: String,
-    }
-    let providers: Providers = remote.read("api/v1/ai/providers")?;
-    let ai: AiConfig = remote.read("api/v1/ai/config")?;
-    let categories: Categories = remote.read("api/v1/categories")?;
     let existing = api.subscriptions()?;
     let existing_ids: HashSet<_> = existing
         .iter()
         .map(|subscription| subscription.subscription_id.as_str())
         .collect();
     let mut report = ImportReport::default();
-    subscriptions.sort_by(|left, right| {
-        (left.position, &left.subscription_id).cmp(&(right.position, &right.subscription_id))
-    });
+    let links: HashMap<_, _> = journal
+        .links
+        .iter()
+        .filter(|l| l.profile_id == profile_id)
+        .map(|l| (l.remote_id.as_str(), l))
+        .collect();
     let mut pending = Vec::new();
     for remote_subscription in subscriptions {
         let hash = feed_hash(&remote_subscription.feed_url)?;
@@ -294,17 +213,11 @@ pub(crate) fn import(api: &Api, remote: &Api, profile_id: &str) -> Result<Import
             report.suppressed += 1;
             continue;
         }
-        if let Some(link) = journal.links.iter().find(|link| {
-            link.profile_id == profile_id && link.remote_id == remote_subscription.subscription_id
-        }) {
+        if let Some(link) = links.get(remote_subscription.subscription_id.as_str()) {
             if !existing_ids.contains(link.local_id.as_str()) {
                 journal.suppressions.insert((profile_id.to_owned(), hash));
-                journal.save(&local)?;
                 report.suppressed += 1;
-            } else if link.feed_hash != hash
-                || link.remote.title_override != remote_subscription.title_override
-                || link.remote.category_id != remote_subscription.category_id
-            {
+            } else if link.feed_hash != hash {
                 report.changed += 1;
             }
             continue;
@@ -320,60 +233,31 @@ pub(crate) fn import(api: &Api, remote: &Api, profile_id: &str) -> Result<Import
         journal.save(&local)?;
         let mut document = String::from("<opml version=\"2.0\"><body>");
         for subscription in &pending {
-            let category = subscription.category_id.as_ref().and_then(|id| {
-                categories
-                    .items
-                    .iter()
-                    .find(|category| &category.category_id == id)
-            });
-            if let Some(category) = category {
-                let digest =
-                    blake3::hash(format!("{profile_id}:{}", category.category_id).as_bytes())
-                        .to_hex();
-                let title = format!(
-                    "{} · {}",
-                    category
-                        .title
-                        .chars()
-                        .filter(|character| !character.is_control())
-                        .take(32)
-                        .collect::<String>(),
-                    &digest[..16]
-                );
-                document.push_str(&format!(
-                    "<outline text=\"{}\">",
-                    quick_xml::escape::escape(&title)
-                ));
-            }
             document.push_str(&format!(
-                "<outline type=\"rss\" xmlUrl=\"{}\"",
+                "<outline type=\"rss\" xmlUrl=\"{}\"/>",
                 quick_xml::escape::escape(&subscription.feed_url)
             ));
-            if let Some(title) = &subscription.title_override {
-                document.push_str(&format!(" title=\"{}\"", quick_xml::escape::escape(title)));
-            }
-            document.push_str("/>");
-            if category.is_some() {
-                document.push_str("</outline>");
-            }
         }
         document.push_str("</body></opml>");
         report.added = local.import_opml(document.as_bytes())?;
         report.linked = pending.len().saturating_sub(report.added);
     }
-    let imported = api.subscriptions()?;
+    // Normalize each URL once, not once per pair of feeds. A no-op import
+    // never asks SQLite for the same paginated snapshot twice.
+    let mut imported = HashMap::new();
+    if !pending.is_empty() {
+        for sub in api.subscriptions()? {
+            imported.insert(feed_hash(&sub.feed_url)?, sub.subscription_id);
+        }
+    }
     for remote_subscription in pending {
         let hash = feed_hash(&remote_subscription.feed_url)?;
-        let created = imported
-            .iter()
-            .find(|subscription| feed_hash(&subscription.feed_url).ok().as_ref() == Some(&hash))
-            .ok_or(ApiError::LocalData)?;
+        let local_id = imported.remove(&hash).ok_or(ApiError::LocalData)?;
         journal.links.push(Link {
             profile_id: profile_id.to_owned(),
             remote_id: remote_subscription.subscription_id.clone(),
-            local_id: created.subscription_id.clone(),
+            local_id,
             feed_hash: hash.clone(),
-            remote: remote_subscription,
         });
         journal
             .pending_imports
@@ -384,8 +268,6 @@ pub(crate) fn import(api: &Api, remote: &Api, profile_id: &str) -> Result<Import
         .iter_mut()
         .find(|profile| profile.id == profile_id)
         .ok_or(ApiError::Response)?;
-    profile.providers = providers.items;
-    profile.ai = ai;
     profile.last_import = Some(now());
     journal.save(&local)?;
     Ok(report)
@@ -451,7 +333,16 @@ pub(crate) fn push_pending(api: &Api, remote: &Api, profile_id: &str) -> Result<
         .find(|profile| profile.id == profile_id)
         .ok_or(ApiError::Response)?;
     verify_identity(profile, remote)?;
-    let subscriptions = remote.subscriptions()?;
+    let mut upstream = HashMap::new();
+    for subscription in remote.subscriptions()? {
+        upstream.insert(feed_hash(&subscription.feed_url)?, subscription);
+    }
+    // unsubscribe and account changes share the journal lock. Read one
+    // bounded snapshot instead of enumerating the library for every POST.
+    let mut local_urls = HashMap::new();
+    for sub in api.subscriptions()? {
+        local_urls.insert(sub.subscription_id, feed_hash(&sub.feed_url)?);
+    }
     for index in 0..journal.intents.len() {
         let intent = journal.intents[index].clone();
         if intent.profile_id != profile_id
@@ -464,21 +355,12 @@ pub(crate) fn push_pending(api: &Api, remote: &Api, profile_id: &str) -> Result<
         }
         if intent.status == IntentStatus::Unknown {
             let hash = feed_hash(&intent.url)?;
-            if let Some(subscription) = subscriptions
-                .iter()
-                .find(|subscription| feed_hash(&subscription.feed_url).ok().as_ref() == Some(&hash))
-            {
+            if let Some(subscription) = upstream.get(&hash) {
                 acknowledge(&mut journal, index, subscription.clone(), &local)?;
             }
             continue;
         }
-        let current = api
-            .subscriptions()?
-            .into_iter()
-            .find(|subscription| subscription.subscription_id == intent.local_id);
-        if !current.is_some_and(|subscription| {
-            feed_hash(&subscription.feed_url).ok() == feed_hash(&intent.url).ok()
-        }) {
+        if local_urls.get(&intent.local_id) != Some(&feed_hash(&intent.url)?) {
             journal.intents[index].status = IntentStatus::Canceled;
             journal.save(&local)?;
             continue;
@@ -526,20 +408,23 @@ fn acknowledge(
             remote_id: remote.subscription_id.clone(),
             local_id,
             feed_hash: hash,
-            remote,
         });
     }
     journal.save(local)
 }
 
-pub(crate) fn cancel_intent(api: &Api, id: &str) -> Result<(), ApiError> {
+pub(crate) fn cancel_intent(api: &Api, profile_id: &str, id: &str) -> Result<(), ApiError> {
     let local = local_core(api)?;
     let _guard = local.sync_lock.lock().map_err(|_| ApiError::LocalData)?;
     let mut journal = Journal::load(&local)?;
     let intent = journal
         .intents
         .iter_mut()
-        .find(|intent| intent.id == id)
+        .find(|intent| {
+            intent.id == id
+                && intent.profile_id == profile_id
+                && matches!(intent.status, IntentStatus::Ready | IntentStatus::Unknown)
+        })
         .ok_or(ApiError::Response)?;
     intent.status = IntentStatus::Canceled;
     journal.save(&local)

@@ -1,34 +1,18 @@
-Raindrop Desktop 0.2.3 是适用于 Linux、macOS 和 Windows 的本地优先 RSS 阅读器开发预览。
+## Raindrop 0.3.0 · 本地优先阅读器预览版
 
-## 本版阅读体验
+打开后直接添加 RSS / Atom 地址。不需要账户、Docker 或 Raindrop 服务端。旧版桌面用户请先退出程序、备份本机资料库，再替换应用。
 
-- 列表中的每篇文章都有独立星标。可以直接收藏后继续扫读，文章保留原来的已读状态。
-- 文末显示当前列表的下一篇标题。读到分页边界可载入更多，读到最后一篇可返回列表。即使当前文章因标记已读或取消收藏而移出筛选，也能从原位置继续。
-- 在窄窗口返回列表时会定位到刚读的文章或相邻位置。未读清空和暂无收藏时，可以直接查看全部文章。
+- 原生界面改用 NSH 0.11.0、TypeScript / TSX、nsh-ui 与 Kubai 图标，无 WebView。宽窗口三栏，窄屏逐级返回。
+- 在列表收藏，在文末续读。支持订阅内搜索、已读、朗读、中英切换和明暗主题。
+- 连接服务器只用于手动交换订阅地址，不再导入分类或 AI 参考，不再编辑远端朗读配置。文章、阅读状态和偏好留在本机。发送前请核对链接中的私人令牌。
 
-## 桌面功能与分发
+### 选择附件
 
-- 外观与语言、语音朗读、服务器连接各有独立设置页。可用方向键切换，语音配置在首次打开时载入。
-- 窄窗口可以在来源、文章列表和正文间切换。未读与收藏标记可同时显示，朗读图标支持悬停提示。
-- 在汇总列表搜索时会提示选择订阅。搜索无结果时可直接清除关键词，添加订阅支持回车提交。
-- 本地资料库复用服务端的未读计数优化，已有订阅和阅读进度可直接使用。
+- Linux：`x86_64-unknown-linux-gnu` 或 `aarch64-unknown-linux-gnu`，需要 GTK 4.14+、ALSA，解压运行 `raindrop-desktop`。
+- Windows：`x86_64-pc-windows-msvc`，解压运行 `raindrop-desktop.exe`。
+- macOS 14+：Apple Silicon 选 `aarch64-apple-darwin`，Intel 选 `x86_64-apple-darwin`。
+- Android：`android.apk`，支持 arm64-v8a 和 x86_64。签名证书 SHA-256：`34e569dc56631e01b4b6ed3f4ea60e556274742d2134f9bcf289fba12ef8714f`。
 
-- 本地订阅、原生三栏阅读、搜索、已读及收藏。
-- 多远端连接，显式导入订阅和 AI 配置参考。
-- 显式推送新增订阅，仅发送 URL；结果未知只核对，不自动重发。
-- 本地退订不删除远端；按来源抑制重新导入。
-- SQLite WAL + FULL 持久化，批量导入使用共享核心的原子事务。
-- 简体中文 / English 即时切换；浅色 / 深色 / 跟随系统，设置在本机持久保存。
+请核对 `SHA256SUMS`。桌面附件为便携 ZIP，未做 Windows 发行签名或 macOS 开发者签名与公证。不是 Web 完整功能版，也不提供自动双向同步。
 
-**不是完整双向同步，也不等同 Web 功能对等版。** 旧服务端缺少订阅配置修订、
-删除墓碑及幂等回执，所以不会自动传播修改或删除。AI 配置不含密钥，尚不支持远端 AI 执行。
-远端登录会话只在内存中保存，重启后需要重新登录。完整 AI/MCP/备份设置、
-OPML 界面、系统凭据保险库及自动更新尚未实现。
-
-附件是便携 ZIP；macOS 内含未签名、未公证的 `.app`，Windows 不是安装器。
-Linux 需要 GTK 4.14+ 和 ALSA 等系统运行库，不是 AppImage。请在下载后校验 SHA256SUMS。
-详情和开发命令见仓库 `desktop/README.md`。
-
-共享核心的 SQLx 仍继承 SQLite/RSA 的既有依赖告警。
-勿直接打开来源不明的数据库及配套 WAL，保持数据目录私有；MySQL 仅使用 RSA 公钥操作。
-详见服务端 v0.8.1 发布说明中的限定条件，不宣称依赖审计零告警。
+**English:** Native local-first RSS reader for Linux, Windows, macOS and Android. Start with a feed URL, no server required. Optional sync exchanges only feed URLs on your request. Download the ZIP for your CPU or the signed Android APK. Back up your library before upgrading.

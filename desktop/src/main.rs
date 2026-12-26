@@ -9,12 +9,13 @@ use nsh_platform_windows as platform;
 
 fn main() -> impl std::process::Termination {
     env_logger::init();
+    platform::set_ui_sets(raindrop_desktop::ui_sets());
     platform::run_app(
-        platform::AppSource::Rust(platform::Root::of::<raindrop_desktop::App>()),
+        platform::AppSource::Bundle(raindrop_desktop::bundle()),
         platform::AppOptions {
             title: "Raindrop Desktop".to_owned(),
             #[cfg(any(target_os = "linux", target_os = "windows"))]
-            app_id: "io.github.ca-x.raindrop-desktop".to_owned(),
+            app_id: "io.github.cax.raindrop".to_owned(),
             size: (1200, 800),
             ..Default::default()
         },

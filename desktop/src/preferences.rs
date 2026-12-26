@@ -1,16 +1,16 @@
-use nsh_core::platform::Appearance;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
+use serde::{Deserialize, Serialize};
 
 use crate::{api::ApiError, local::Local};
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Language {
     #[default]
     Chinese,
     English,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Theme {
     #[default]
     System,
@@ -18,17 +18,7 @@ pub(crate) enum Theme {
     Dark,
 }
 
-impl Theme {
-    pub(crate) fn appearance(self) -> Appearance {
-        match self {
-            Self::System => Appearance::System,
-            Self::Light => Appearance::Light,
-            Self::Dark => Appearance::Dark,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Preferences {
     pub(crate) language: Language,
     pub(crate) theme: Theme,
@@ -123,9 +113,6 @@ mod tests {
             Preferences::load(&restarted.local_core().unwrap()).unwrap(),
             preferences
         );
-        assert_eq!(Theme::System.appearance(), Appearance::System);
-        assert_eq!(Theme::Light.appearance(), Appearance::Light);
-        assert_eq!(Theme::Dark.appearance(), Appearance::Dark);
     }
 
     #[test]

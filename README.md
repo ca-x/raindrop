@@ -2,7 +2,7 @@
 
 Raindrop 是使用 Rust、Axum、SeaORM 和 React 构建的自托管 RSS 阅读器。它提供安全的 Feed 抓取与正文清洗、分类管理、未读与收藏状态、Feed 内搜索、批量已读、键盘导航、响应式阅读界面，以及 SQLite、PostgreSQL、MySQL 三种数据库支持。生产 Web 界面会嵌入单个 Rust 可执行文件。
 
-另有独立的 [Raindrop Desktop 原生桌面开发预览](desktop/README.md)：Rust NSH 渲染，本地阅读无需外部服务或 Docker；支持中英文与浅色、深色、跟随系统主题。桌面版本独立使用 `raindrop-desktop-v*` tag，当前不等同于 Web 全功能版。
+另有独立的 [Raindrop 原生阅读器预览](desktop/README.md)：NSH 0.11.0 + TypeScript / TSX + nsh-ui，不使用 WebView，本地阅读无需外部服务或 Docker；支持中英文与浅色、深色、跟随系统主题。桌面版本独立使用 `raindrop-desktop-v*` tag，当前不等同于 Web 全功能版。
 
 ## v0.8.4
 
@@ -330,7 +330,7 @@ English · Dark：语言与主题即时切换，不重置搜索或当前阅读�
 
 ![Raindrop Desktop 原生外观与语言设置](docs/assets/screenshots/native-desktop-settings.png)
 
-本地资料库独立运行；可选远端仅支持显式导入订阅、AI 配置参考和明确选中的新增订阅推送，**不宣称完整双向同步或远端 AI 执行**。详见 [桌面能力与限制](desktop/README.md) 和 [数据库与恢复设计](docs/desktop-storage.md)。
+本地资料库独立运行；可选服务器仅用于手动导入或发送订阅地址，**不同步文章、阅读状态、分类或 AI 配置**。详见 [桌面能力与限制](desktop/README.md) 和 [数据库与恢复设计](docs/desktop-storage.md)。
 
 ### v0.7.0：订阅操作与 MCP 接入
 

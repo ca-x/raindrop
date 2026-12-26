@@ -2,7 +2,7 @@ use std::{
     collections::HashSet,
     fmt,
     io::Read,
-    sync::{Arc, OnceLock},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -39,17 +39,17 @@ impl ApiError {
     pub(crate) fn message(self) -> &'static str {
         match self {
             Self::Cancelled => "",
-            Self::SpeechUnsupported => "远端尚不支持朗读，请升级服务端。",
+            Self::SpeechUnsupported => "朗读不可用，请检查本机的朗读设置。",
             Self::Address => "请输入 HTTPS 服务地址；本机调试可使用 http://127.0.0.1:端口。",
             Self::Transport => "无法连接服务器。请检查网络和服务地址后重试。",
             Self::Unauthorized => "登录信息无效或会话已过期，请重新登录。",
             Self::Forbidden => "服务器拒绝了操作，请重新登录后重试。",
             Self::RateLimited => "请求过于频繁，请稍后重试。",
             Self::Server => "服务器暂时无法处理请求，请稍后重试。",
-            Self::Response => "服务器响应不兼容，请确认使用 Raindrop 0.7 或更新版本。",
+            Self::Response => "输入或返回的数据无效，请检查后重试。",
             Self::LocalData => "无法打开本地数据，请检查应用数据目录的权限与可用空间。",
             Self::LocalBusy => "本地数据正在由另一个 Raindrop Desktop 实例使用。",
-            Self::Conflict => "订阅已在另一端修改，请检查同步冲突后重试。",
+            Self::Conflict => "内容已存在或已更改，请核对当前状态。",
         }
     }
 }
@@ -126,10 +126,7 @@ pub(crate) struct Api {
 
 #[derive(Clone)]
 enum Transport {
-    Remote {
-        client: Client,
-        speech: reqwest::Client,
-    },
+    Remote { client: Client },
     Local(Arc<crate::local::Local>),
 }
 
@@ -170,7 +167,7 @@ pub(crate) struct SubscribeResult {
     pub(crate) subscription: Subscription,
 }
 
-#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Entry {
     pub(crate) entry_id: String,
@@ -188,17 +185,7 @@ pub(crate) struct Entry {
     pub(crate) content_html: String,
 }
 
-impl Entry {
-    pub(crate) fn title(&self) -> String {
-        self.title
-            .as_deref()
-            .filter(|title| !title.is_empty())
-            .map(str::to_owned)
-            .unwrap_or_else(|| crate::i18n::tr("无标题文章").to_string())
-    }
-}
-
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Page<T> {
     pub(crate) items: Vec<T>,
@@ -214,14 +201,6 @@ pub(crate) enum Filter {
 }
 
 impl Filter {
-    pub(crate) fn label(self) -> &'static str {
-        match self {
-            Self::All => "全部文章",
-            Self::Unread => "未读",
-            Self::Starred => "收藏",
-        }
-    }
-
     fn parameter(self) -> &'static str {
         match self {
             Self::All => "ALL",
@@ -238,7 +217,7 @@ pub(crate) struct Query {
     pub(crate) search: String,
 }
 
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct EntryPatch {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -247,7 +226,7 @@ pub(crate) struct EntryPatch {
     pub(crate) is_starred: Option<bool>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct EntryState {
     pub(crate) entry_id: String,
@@ -306,25 +285,19 @@ impl Api {
         password: Zeroizing<String>,
     ) -> Result<(Self, String), ApiError> {
         let cookies = Arc::new(reqwest::cookie::Jar::default());
-        let client = Client::builder()
-            .cookie_provider(cookies.clone())
+        let client = Client::builder();
+        #[cfg(target_os = "android")]
+        let client = client.tls_backend_preconfigured(raindrop::android_tls());
+        let client = client
+            .cookie_provider(cookies)
             .redirect(Policy::none())
             .timeout(Duration::from_secs(25))
             .connect_timeout(Duration::from_secs(8))
             .user_agent(concat!("raindrop-desktop/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|_| ApiError::Transport)?;
-        let speech = reqwest::Client::builder()
-            .cookie_provider(cookies)
-            .redirect(Policy::none())
-            .retry(reqwest::retry::never())
-            .timeout(SPEECH_TIMEOUT)
-            .connect_timeout(Duration::from_secs(8))
-            .user_agent(concat!("raindrop-desktop/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .map_err(|_| ApiError::Transport)?;
         let mut api = Self {
-            transport: Transport::Remote { client, speech },
+            transport: Transport::Remote { client },
             server: server_url(address)?,
             csrf: Zeroizing::new(String::new()),
             user_id: String::new(),
@@ -591,75 +564,10 @@ impl Api {
                 cancellation,
                 SPEECH_TIMEOUT,
             )?,
-            Transport::Remote { speech, .. } => {
-                static RUNTIME: OnceLock<Result<tokio::runtime::Runtime, ApiError>> =
-                    OnceLock::new();
-                let runtime = RUNTIME
-                    .get_or_init(|| {
-                        tokio::runtime::Builder::new_multi_thread()
-                            .worker_threads(2)
-                            .enable_all()
-                            .build()
-                            .map_err(|_| ApiError::Transport)
-                    })
-                    .as_ref()
-                    .map_err(|error| *error)?;
-                runtime.block_on(async {
-                    tokio::select! {
-                        biased;
-                        _ = cancellation.cancelled() => Err(ApiError::Cancelled),
-                        response = self.remote_speech(speech, url, body) => response,
-                    }
-                })?
-            }
+            Transport::Remote { .. } => return Err(ApiError::Forbidden),
         };
         Self::check_status(response.0)?;
         Ok(response)
-    }
-
-    fn speech_request(
-        &self,
-        client: &reqwest::Client,
-        url: Url,
-        body: String,
-    ) -> Result<reqwest::Request, ApiError> {
-        client
-            .post(url)
-            .timeout(SPEECH_TIMEOUT)
-            .header("accept", "application/json, audio/mpeg")
-            .header("content-type", "application/json")
-            .header("x-csrf-token", self.csrf.as_str())
-            .body(body)
-            .build()
-            .map_err(|_| ApiError::Transport)
-    }
-
-    async fn remote_speech(
-        &self,
-        client: &reqwest::Client,
-        url: Url,
-        body: String,
-    ) -> Result<(u16, Vec<u8>), ApiError> {
-        let request = self.speech_request(client, url, body)?;
-        let mut response = client
-            .execute(request)
-            .await
-            .map_err(|_| ApiError::Transport)?;
-        let status = response.status().as_u16();
-        if response
-            .content_length()
-            .is_some_and(|length| length > MAX_RESPONSE_BYTES)
-        {
-            return Err(ApiError::Response);
-        }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| ApiError::Transport)? {
-            if chunk.len() as u64 > MAX_RESPONSE_BYTES - bytes.len() as u64 {
-                return Err(ApiError::Response);
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        Ok((status, bytes))
     }
 
     fn check_status(status: u16) -> Result<(), ApiError> {
@@ -689,6 +597,19 @@ impl Api {
                 local.request(method, path, body)?
             }
             Transport::Remote { client, .. } => {
+                // Only the origin-bound session and URL exchange may leave the device.
+                let relative = url
+                    .path()
+                    .strip_prefix(self.server.path())
+                    .ok_or(ApiError::Forbidden)?;
+                if !matches!(
+                    (method.as_str(), relative),
+                    ("GET" | "POST", "api/v1/subscriptions")
+                        | ("POST", "api/v1/auth/login" | "api/v1/auth/logout")
+                ) || url.origin() != self.server.origin()
+                {
+                    return Err(ApiError::Forbidden);
+                }
                 Self::remote_request(client, &self.csrf, method, url, body, max_bytes, timeout)?
             }
         };
@@ -815,140 +736,6 @@ mod tests {
 #[cfg(test)]
 mod speech_tests {
     use super::*;
-    use std::{io::Write, net::TcpListener};
-
-    fn fixture(response: Vec<u8>) -> (Api, std::thread::JoinHandle<String>) {
-        fixture_with_ready(response, None)
-    }
-
-    fn fixture_with_ready(
-        response: Vec<u8>,
-        ready: Option<std::sync::mpsc::Sender<()>>,
-    ) -> (Api, std::thread::JoinHandle<String>) {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = format!("http://{}/", listener.local_addr().unwrap());
-        let thread = std::thread::spawn(move || {
-            let mut captured = String::new();
-            for index in 0..2 {
-                let (mut stream, _) = listener.accept().unwrap();
-                stream
-                    .set_read_timeout(Some(Duration::from_secs(5)))
-                    .unwrap();
-                let mut bytes = Vec::new();
-                let header_end = loop {
-                    let mut byte = [0];
-                    stream.read_exact(&mut byte).unwrap();
-                    bytes.push(byte[0]);
-                    if bytes.ends_with(b"\r\n\r\n") {
-                        break bytes.len();
-                    }
-                };
-                let headers = String::from_utf8(bytes.clone()).unwrap();
-                let length = headers
-                    .lines()
-                    .find_map(|line| {
-                        line.to_ascii_lowercase()
-                            .strip_prefix("content-length:")
-                            .and_then(|value| value.trim().parse::<usize>().ok())
-                    })
-                    .unwrap_or(0);
-                bytes.resize(header_end + length, 0);
-                stream.read_exact(&mut bytes[header_end..]).unwrap();
-                if index == 0 {
-                    let body =
-                        r#"{"csrfToken":"speech-csrf","user":{"id":"reader","username":"reader"}}"#;
-                    write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nSet-Cookie: session=speech-session; Path=/; HttpOnly\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
-                } else {
-                    captured = String::from_utf8(bytes).unwrap();
-                    if let Some(ready) = &ready {
-                        ready.send(()).unwrap();
-                    }
-                    if response.is_empty() {
-                        let mut byte = [0];
-                        assert_eq!(
-                            stream.read(&mut byte).unwrap(),
-                            0,
-                            "cancellation must close the in-flight HTTP request"
-                        );
-                    } else {
-                        let _ = stream.write_all(&response);
-                    }
-                }
-            }
-            captured
-        });
-        let api = Api::login(&address, "reader", Zeroizing::new("password".into()))
-            .unwrap()
-            .0;
-        (api, thread)
-    }
-
-    #[test]
-    fn old_remote_reports_speech_specific_upgrade_guidance() {
-        let response =
-            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec();
-        let (api, server) = fixture(response);
-        assert_eq!(
-            api.read::<serde_json::Value>("api/v1/plugins/tts"),
-            Err(ApiError::SpeechUnsupported)
-        );
-        let request = server.join().unwrap();
-        assert!(request.starts_with("GET /api/v1/plugins/tts "));
-    }
-
-    #[test]
-    fn remote_speech_uses_a_budget_longer_than_the_provider_deadline() {
-        let response =
-            b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nID3".to_vec();
-        let (api, server) = fixture(response);
-        let Transport::Remote { speech, .. } = &api.transport else {
-            panic!("expected remote client");
-        };
-        let request = api
-            .speech_request(
-                speech,
-                api.server.join("api/v1/plugins/tts/test").unwrap(),
-                "{}".into(),
-            )
-            .unwrap();
-        assert!(
-            request
-                .timeout()
-                .is_some_and(|timeout| *timeout >= Duration::from_secs(100))
-        );
-        assert_eq!(
-            api.binary(
-                "api/v1/plugins/tts/test",
-                &serde_json::json!({}),
-                &Cancellation::default()
-            )
-            .unwrap(),
-            b"ID3"
-        );
-        server.join().unwrap();
-    }
-
-    #[test]
-    fn cancelling_remote_speech_closes_the_pending_request() {
-        let (ready, requested) = std::sync::mpsc::channel();
-        let (api, server) = fixture_with_ready(Vec::new(), Some(ready));
-        let cancellation = Cancellation::default();
-        let token = cancellation.clone();
-        let (done, completed) = std::sync::mpsc::channel();
-        let worker = std::thread::spawn(move || {
-            let result = api.binary("api/v1/plugins/tts/test", &serde_json::json!({}), &token);
-            done.send(result).unwrap();
-        });
-        requested.recv_timeout(Duration::from_secs(3)).unwrap();
-        cancellation.cancel();
-        assert_eq!(
-            completed.recv_timeout(Duration::from_secs(3)).unwrap(),
-            Err(ApiError::Cancelled)
-        );
-        worker.join().unwrap();
-        server.join().unwrap();
-    }
-
     #[test]
     fn speech_config_round_trips_through_authenticated_in_process_router() {
         let directory = tempfile::tempdir().unwrap();
@@ -971,65 +758,5 @@ mod speech_tests {
         );
         let loaded: crate::speech::Config = api.read("api/v1/plugins/tts").unwrap();
         assert_eq!(loaded, saved);
-    }
-
-    #[test]
-    fn speech_binary_preserves_mp3_and_authenticated_transport() {
-        let mp3 = b"ID3\x00\xff\x80";
-        let mut response = format!("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", mp3.len()).into_bytes();
-        response.extend(mp3);
-        let (api, server) = fixture(response);
-        let body = serde_json::json!({"voice":"zh-CN-YunyangNeural", "text":"preview"});
-        assert_eq!(
-            api.binary("api/v1/plugins/tts/test", &body, &Cancellation::default())
-                .unwrap(),
-            mp3
-        );
-        let request = server.join().unwrap();
-        let lower = request.to_ascii_lowercase();
-        assert!(request.starts_with("POST /api/v1/plugins/tts/test "));
-        assert!(lower.contains("x-csrf-token: speech-csrf"));
-        assert!(lower.contains("cookie: session=speech-session"));
-        assert!(lower.contains("content-type: application/json"));
-        assert!(request.ends_with(&body.to_string()));
-        assert!(!request.lines().next().unwrap().contains("speech-csrf"));
-    }
-
-    #[test]
-    fn speech_binary_rejects_empty_oversize_and_http_errors() {
-        for (response, expected) in [
-            (
-                b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
-                ApiError::Response,
-            ),
-            (
-                format!(
-                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                    MAX_RESPONSE_BYTES + 1
-                )
-                .into_bytes(),
-                ApiError::Response,
-            ),
-            (
-                b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                    .to_vec(),
-                ApiError::Unauthorized,
-            ),
-            (
-                b"HTTP/1.1 409 Conflict\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
-                ApiError::Conflict,
-            ),
-        ] {
-            let (api, server) = fixture(response);
-            assert_eq!(
-                api.binary(
-                    "api/v1/plugins/tts/test",
-                    &serde_json::json!({}),
-                    &Cancellation::default()
-                ),
-                Err(expected)
-            );
-            server.join().unwrap();
-        }
     }
 }

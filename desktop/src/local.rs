@@ -56,6 +56,15 @@ impl Drop for Local {
     }
 }
 
+#[cfg(target_os = "android")]
+pub(crate) fn data_dir() -> Result<PathBuf, ApiError> {
+    // Read the NSH context on the engine thread before moving work off-thread.
+    nsh_core::data_dir()
+        .map(|dir| dir.join("library"))
+        .ok_or(ApiError::LocalData)
+}
+
+#[cfg(not(target_os = "android"))]
 pub(crate) fn data_dir() -> Result<PathBuf, ApiError> {
     directories::ProjectDirs::from("io", "ca-x", "raindrop-desktop")
         .map(|dirs| dirs.data_local_dir().to_path_buf())
