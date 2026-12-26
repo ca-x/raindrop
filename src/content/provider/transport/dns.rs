@@ -4,8 +4,8 @@ use std::{
     time::Duration,
 };
 
+use crate::system_dns::SystemDns;
 use async_trait::async_trait;
-use hickory_resolver::TokioResolver;
 use tokio::time::Instant;
 
 use super::{
@@ -27,12 +27,12 @@ pub(super) trait DnsResolver: Send + Sync {
 }
 
 pub(super) struct SystemDnsResolver {
-    resolver: TokioResolver,
+    resolver: SystemDns,
 }
 
 impl SystemDnsResolver {
     pub(super) fn new() -> Result<Self, hickory_resolver::net::NetError> {
-        let resolver = TokioResolver::builder_tokio()?.build()?;
+        let resolver = SystemDns::new()?;
         Ok(Self { resolver })
     }
 }
@@ -41,6 +41,8 @@ impl SystemDnsResolver {
 impl DnsResolver for SystemDnsResolver {
     async fn resolve(&self, host: &str) -> Result<Vec<IpAddr>, DnsResolveError> {
         self.resolver
+            .current()
+            .map_err(|_| DnsResolveError::Lookup)?
             .lookup_ip(host)
             .await
             .map(|lookup| lookup.iter().collect())

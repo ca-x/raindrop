@@ -24,6 +24,7 @@ use tokio::time::Instant;
 use super::{
     AddressPolicy, AddressPolicyError, address_policy::extract_rfc6052, deadline::strict_timeout_at,
 };
+use crate::system_dns::SystemDns;
 
 const DNS_TIMEOUT: Duration = Duration::from_secs(3);
 const IPV4ONLY_ARPA: &str = "ipv4only.arpa.";
@@ -91,9 +92,9 @@ trait ExplicitLookup: Send + Sync {
 }
 
 #[async_trait]
-impl ExplicitLookup for TokioResolver {
+impl ExplicitLookup for SystemDns {
     async fn lookup(&self, name: &str, record_type: RecordType) -> Result<Lookup, NetError> {
-        self.lookup(name, record_type).await
+        self.current()?.lookup(name, record_type).await
     }
 }
 
@@ -103,7 +104,7 @@ pub(super) struct SystemDnsResolver {
 
 impl SystemDnsResolver {
     pub(super) fn new() -> Result<Self, NetError> {
-        let resolver = TokioResolver::builder_tokio()?.build()?;
+        let resolver = SystemDns::new()?;
         Ok(Self {
             lookup: Arc::new(resolver),
         })
@@ -176,12 +177,17 @@ fn collect_family_addresses(
 }
 
 pub(super) struct SystemNat64PrefixDiscovery {
-    _resolver: TokioResolver,
     lookup: Arc<dyn ExplicitLookup>,
 }
 
 impl SystemNat64PrefixDiscovery {
     pub(super) fn new() -> Result<Self, NetError> {
+        Ok(Self {
+            lookup: Arc::new(SystemDns::with_factory(Self::uncached_resolver)?),
+        })
+    }
+
+    fn uncached_resolver() -> Result<TokioResolver, NetError> {
         let mut builder = TokioResolver::builder_tokio()?;
         let options = builder.options_mut();
         options.use_hosts_file = ResolveHosts::Never;
@@ -191,20 +197,12 @@ impl SystemNat64PrefixDiscovery {
         options.positive_max_ttl = None;
         options.negative_min_ttl = None;
         options.negative_max_ttl = None;
-        let resolver = builder.build()?;
-        let lookup = Arc::new(resolver.clone());
-        Ok(Self {
-            _resolver: resolver,
-            lookup,
-        })
+        builder.build()
     }
 
     #[cfg(test)]
-    fn with_lookup(resolver: TokioResolver, lookup: Arc<dyn ExplicitLookup>) -> Self {
-        Self {
-            _resolver: resolver,
-            lookup,
-        }
+    fn with_lookup(lookup: Arc<dyn ExplicitLookup>) -> Self {
+        Self { lookup }
     }
 }
 
@@ -551,7 +549,6 @@ mod tests {
     };
 
     use hickory_resolver::{
-        TokioResolver,
         config::ResolveHosts,
         lookup::Lookup,
         net::{NetError, NoRecords},
@@ -576,8 +573,9 @@ mod tests {
 
     #[tokio::test]
     async fn nat64_discovery_bypasses_hosts_and_response_cache() {
-        let discovery = SystemNat64PrefixDiscovery::new().expect("system resolver configuration");
-        let options = discovery._resolver.options();
+        let resolver =
+            SystemNat64PrefixDiscovery::uncached_resolver().expect("system resolver configuration");
+        let options = resolver.options();
 
         assert_eq!(options.use_hosts_file, ResolveHosts::Never);
         assert_eq!(options.cache_size, 0);
@@ -613,8 +611,7 @@ mod tests {
                 )),
             ),
         ]));
-        let resolver = TokioResolver::builder_tokio().unwrap().build().unwrap();
-        let discovery = SystemNat64PrefixDiscovery::with_lookup(resolver, lookup.clone());
+        let discovery = SystemNat64PrefixDiscovery::with_lookup(lookup.clone());
         discovery
             .discover(Instant::now() + Duration::from_secs(3))
             .await
@@ -786,8 +783,7 @@ mod tests {
             ),
             ScriptedLookupResult::Delayed(Duration::from_secs(4), Ok(lookup_v6([], 60))),
         ]));
-        let resolver = TokioResolver::builder_tokio().unwrap().build().unwrap();
-        let discovery = SystemNat64PrefixDiscovery::with_lookup(resolver, lookup);
+        let discovery = SystemNat64PrefixDiscovery::with_lookup(lookup);
         let deadline = Instant::now() + Duration::from_secs(30);
         assert_eq!(
             discovery.discover(deadline).await.unwrap_err(),
@@ -812,8 +808,7 @@ mod tests {
                 )),
             ),
         ]));
-        let resolver = TokioResolver::builder_tokio().unwrap().build().unwrap();
-        let discovery = SystemNat64PrefixDiscovery::with_lookup(resolver, lookup);
+        let discovery = SystemNat64PrefixDiscovery::with_lookup(lookup);
 
         assert_eq!(
             discovery

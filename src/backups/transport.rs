@@ -1,10 +1,10 @@
 use std::{
     collections::HashSet,
     net::{IpAddr, SocketAddr},
-    sync::Arc,
     time::{Duration, SystemTime},
 };
 
+use crate::system_dns::SystemDns;
 use async_trait::async_trait;
 use aws_credential_types::Credentials;
 use aws_sigv4::{
@@ -12,7 +12,6 @@ use aws_sigv4::{
     sign::v4,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use hickory_resolver::TokioResolver;
 use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use quick_xml::{Reader, events::Event};
 use reqwest::redirect::Policy;
@@ -42,19 +41,16 @@ pub trait BackupTransport: Send + Sync {
 }
 
 pub struct ProductionBackupTransport {
-    resolver: Arc<TokioResolver>,
+    resolver: SystemDns,
 }
 
 impl ProductionBackupTransport {
     pub fn new() -> Result<Self, BackupError> {
         install_ring_crypto_provider()
             .map_err(|_| BackupError::new(BackupErrorKind::TargetProtocol))?;
-        let resolver = TokioResolver::builder_tokio()
-            .and_then(|builder| builder.build())
-            .map_err(|_| BackupError::new(BackupErrorKind::TargetUnreachable))?;
-        Ok(Self {
-            resolver: Arc::new(resolver),
-        })
+        let resolver =
+            SystemDns::new().map_err(|_| BackupError::new(BackupErrorKind::TargetUnreachable))?;
+        Ok(Self { resolver })
     }
 
     async fn execute(
@@ -69,7 +65,7 @@ impl ProductionBackupTransport {
             .ok_or_else(|| BackupError::new(BackupErrorKind::TargetProtocol))?
             .to_owned();
         let approved = self.resolve_approved(&url).await?;
-        let client = reqwest::Client::builder()
+        let client = crate::http_client_builder()
             .redirect(Policy::none())
             .no_proxy()
             .no_gzip()
@@ -124,7 +120,11 @@ impl ProductionBackupTransport {
         let addresses: Vec<IpAddr> = if let Some(address) = literal_address(url) {
             vec![address]
         } else {
-            tokio::time::timeout(DNS_TIMEOUT, self.resolver.lookup_ip(host))
+            let resolver = self
+                .resolver
+                .current()
+                .map_err(|_| BackupError::new(BackupErrorKind::TargetUnreachable))?;
+            tokio::time::timeout(DNS_TIMEOUT, resolver.lookup_ip(host))
                 .await
                 .map_err(|_| BackupError::new(BackupErrorKind::TargetUnreachable))?
                 .map_err(|_| BackupError::new(BackupErrorKind::TargetUnreachable))?

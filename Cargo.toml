@@ -24,7 +24,8 @@ dbg_macro = "warn"
 workspace = true
 
 [dependencies]
-ammonia = "=4.2.7"
+# 4.2.x uses html5ever 0.40: quadratic escaping on long entity-heavy text.
+ammonia = "=4.1.11"
 anyhow = "1.0.103"
 argon2 = { version = "0.5.3", features = ["std"] }
 async-compression = { version = "0.4.48", default-features = false, features = ["tokio", "gzip", "zlib", "brotli"] }
@@ -37,7 +38,6 @@ blake3 = "1.8.3"
 brotli-decompressor = "5.0.3"
 cookie = "0.18.1"
 constant_time_eq = "0.4.2"
-dlx = { version = "=3.0.1", path = "vendor/dlx", default-features = false }
 encoding_rs = "=0.8.35"
 feedparser-rs = { version = "=0.7.0", default-features = false }
 futures-util = "0.3.32"
@@ -73,6 +73,12 @@ raindrop-tts = { path = "plugins/official/raindrop-tts" }
 rutis = "=0.13.0"
 wuff = { version = "0.2.8", default-features = false }
 zeroize = "1.8.2"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+dlx = { version = "=3.0.1", path = "vendor/dlx", default-features = false }
+
+[target.'cfg(target_os = "android")'.dependencies]
+webpki-roots = "1"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem"] }

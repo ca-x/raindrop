@@ -1,15 +1,22 @@
+#[cfg(not(target_os = "android"))]
 use std::time::Duration;
 
 use async_trait::async_trait;
+#[cfg(not(target_os = "android"))]
 use dlx::{Auth, Client, SourceLang, TargetLang, TranslateRequest};
+#[cfg(not(target_os = "android"))]
 use http::{
     HeaderValue, StatusCode,
     header::{AUTHORIZATION, CONTENT_TYPE},
 };
-use secrecy::{ExposeSecret, SecretString};
+#[cfg(not(target_os = "android"))]
+use secrecy::ExposeSecret;
+use secrecy::SecretString;
+#[cfg(not(target_os = "android"))]
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+#[cfg(not(target_os = "android"))]
 use crate::content::provider::{
     EncodedProviderRequest, HttpsProviderTransport, ProviderEndpoint, ProviderHeader, ProviderKind,
     ProviderTransport, ProviderTransportErrorKind,
@@ -18,6 +25,7 @@ use crate::content::provider::{
 use super::{TranslationError, TranslationErrorKind};
 
 pub(crate) const API_KEY_PLACEHOLDER: &str = "{{apiKey}}";
+#[cfg(not(target_os = "android"))]
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct DeepLxTranslateInput {
@@ -40,9 +48,23 @@ pub trait DeepLxTransport: Send + Sync {
     ) -> Result<DeepLxTranslatedText, TranslationError>;
 }
 
+// dlx uses an impit TLS backend unavailable on Android. The standalone
+// reader does not expose translation or send articles to an upstream.
+#[cfg(target_os = "android")]
+#[async_trait]
+impl DeepLxTransport for ProductionDeepLxTransport {
+    async fn translate(
+        &self,
+        _: DeepLxTranslateInput,
+    ) -> Result<DeepLxTranslatedText, TranslationError> {
+        Err(TranslationError::new(TranslationErrorKind::Disabled))
+    }
+}
+
 #[derive(Default)]
 pub struct ProductionDeepLxTransport;
 
+#[cfg(not(target_os = "android"))]
 #[async_trait]
 impl DeepLxTransport for ProductionDeepLxTransport {
     async fn translate(
@@ -57,6 +79,7 @@ impl DeepLxTransport for ProductionDeepLxTransport {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 async fn translate_official(
     api_key: Option<SecretString>,
     text: &str,
@@ -87,6 +110,7 @@ async fn translate_official(
     })
 }
 
+#[cfg(not(target_os = "android"))]
 #[derive(Serialize)]
 struct CustomRequest<'a> {
     text: &'a str,
@@ -94,6 +118,7 @@ struct CustomRequest<'a> {
     target_lang: &'a str,
 }
 
+#[cfg(not(target_os = "android"))]
 #[derive(Deserialize)]
 struct CustomResponse {
     code: Option<u16>,
@@ -101,6 +126,7 @@ struct CustomResponse {
     source_lang: Option<String>,
 }
 
+#[cfg(not(target_os = "android"))]
 async fn translate_custom(
     base_url: &str,
     api_key: Option<SecretString>,
@@ -184,6 +210,7 @@ pub(crate) fn requires_url_api_key(base_url: Option<&str>) -> bool {
     base_url.is_some_and(|value| value.contains(API_KEY_PLACEHOLDER))
 }
 
+#[cfg(not(target_os = "android"))]
 fn expand_base_url(
     base_url: &str,
     api_key: Option<&SecretString>,
@@ -213,6 +240,7 @@ fn validate_expanded_url(value: &str) -> Result<Url, TranslationError> {
     Ok(url)
 }
 
+#[cfg(not(target_os = "android"))]
 fn deeplx_target(locale: &str) -> Result<TargetLang, TranslationError> {
     let code = match locale {
         "zh" | "zh-CN" | "zh-Hans" => "ZH-HANS",
@@ -224,6 +252,7 @@ fn deeplx_target(locale: &str) -> Result<TargetLang, TranslationError> {
     TargetLang::parse(code).map_err(|_| invalid_input())
 }
 
+#[cfg(not(target_os = "android"))]
 fn valid_upstream_text(value: &str, maximum_bytes: usize) -> bool {
     !value.trim().is_empty()
         && value.len() <= maximum_bytes
@@ -232,6 +261,7 @@ fn valid_upstream_text(value: &str, maximum_bytes: usize) -> bool {
             .any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
 }
 
+#[cfg(not(target_os = "android"))]
 fn map_dlx_error(error: dlx::Error) -> TranslationError {
     let kind = match error {
         dlx::Error::TooManyRequests => TranslationErrorKind::RateLimited,
@@ -250,6 +280,7 @@ fn map_dlx_error(error: dlx::Error) -> TranslationError {
     TranslationError::new(kind)
 }
 
+#[cfg(not(target_os = "android"))]
 fn map_transport_error(
     error: crate::content::provider::ProviderTransportError,
 ) -> TranslationError {

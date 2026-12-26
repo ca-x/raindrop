@@ -126,7 +126,15 @@ fn invoke_upstream_parser(
 ) -> Result<feedparser_rs::ParsedFeed, FeedParseError> {
     #[cfg(test)]
     UPSTREAM_PARSER_INVOCATIONS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    feedparser_rs::parse_with_limits(parser_bytes, parser_limits()).map_err(classify_parser_error)
+    // 0.7 sanitizes and expands HTML before our raw size checks. Keep the
+    // preflight limits here; finalize() applies Raindrop’s stricter policy
+    // (including image budgets and URL isolation) before anything is stored.
+    let options = feedparser_rs::ParseOptions {
+        limits: parser_limits(),
+        sanitize_html: false,
+        ..Default::default()
+    };
+    feedparser_rs::parse_with_options(parser_bytes, &options).map_err(classify_parser_error)
 }
 
 enum Preflight {

@@ -136,17 +136,31 @@ impl fmt::Display for SanitizeError {
 
 impl Error for SanitizeError {}
 
+fn check_html_size(html: &str) -> Result<(), SanitizeError> {
+    if html.len() > MAX_FINAL_HTML_BYTES {
+        return Err(SanitizeError::FinalHtmlTooLong { bytes: html.len() });
+    }
+    Ok(())
+}
+
 pub(crate) fn sanitize_entry_html(
     base_url: &str,
     input: &str,
 ) -> Result<SanitizedContent, SanitizeError> {
     let with_sources = sanitize_html(base_url, input, true);
+    // Serialized text without markup has neither attributes to strip nor
+    // image metadata to collect. Keep the same post-escaping byte budget.
+    if !with_sources.contains('<') {
+        check_html_size(&with_sources)?;
+        return Ok(SanitizedContent {
+            html: with_sources,
+            images: Vec::new(),
+        });
+    }
     validate_image_metadata(&with_sources)?;
     let source_images = extract_images(&with_sources);
     let html = sanitize_html(base_url, &with_sources, false);
-    if html.len() > MAX_FINAL_HTML_BYTES {
-        return Err(SanitizeError::FinalHtmlTooLong { bytes: html.len() });
-    }
+    check_html_size(&html)?;
     let final_images = extract_images(&html);
     if final_images.len() > MAX_IMAGES {
         return Err(SanitizeError::TooManyImages {

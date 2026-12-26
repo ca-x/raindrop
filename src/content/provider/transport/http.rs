@@ -71,7 +71,7 @@ impl ReqwestExecutor {
 
     fn build_client(&self, request: &HttpExecuteRequest) -> Result<reqwest::Client, ExecuteError> {
         install_ring_crypto_provider().map_err(|_| ExecuteError::Configuration)?;
-        reqwest::Client::builder()
+        crate::http_client_builder()
             .redirect(Policy::none())
             .no_proxy()
             .no_gzip()
