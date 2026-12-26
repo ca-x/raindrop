@@ -35,6 +35,7 @@ pub(crate) fn parser_limits() -> ParserLimits {
         max_podcast_social_interact: 256,
         max_podcast_txt: 256,
         max_podcast_follow: 256,
+        ..ParserLimits::default()
     }
 }
 
