@@ -447,6 +447,8 @@ SQLite 会在数据目录中自动创建独立的 `provider-secret.key`，无需
 
 ## Docker
 
+官方 amd64 / arm64 镜像内置 Mili 和 NeuTTS 2.0.1 运行时依赖，无需额外挂载。首次使用请由管理员在「文章朗读」下载模型，数据保存在 `/data/tts`。NeuTTS 组件适用独立许可，商用有限制，详见[朗读指南](docs/tts.md)。
+
 镜像内的进程以 `10001:10001` 运行，监听 `0.0.0.0:8080`，数据目录固定为 `/data`。运行镜像不包含 Node.js、npm、Cargo、rustc 或源码。
 
 本地构建镜像：

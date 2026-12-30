@@ -74,7 +74,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Local speech engines (weights and NeuTTS native runtime not bundled)
+Local speech engines (weights not bundled; Docker includes the NeuTTS 2.0.1 native runtime under the NeuTTS Open License v1.1, see /usr/share/licenses/neutts/)
 mili-tts (Python package `mili_tts`, Mandarin module `mili_tts.mili_tts_zh`)
 Copyright 2026 Kevin Zhou and contributors
 

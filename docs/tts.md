@@ -12,7 +12,11 @@ Web 的本地合成在 **Raindrop 服务器** 上运行，不向外部语音 API
 - [Mili TTS](https://github.com/kevinzhow/mili-tts)：中文，下载苏晴、林溪、陆川中的任一音色即可，可选 Yomi 多音字模型。不支持从短录音即时生成新音色。
 - [NeuTTS Mini 1](https://huggingface.co/neuphonic/neutts-mini-1)：安装下述运行时、主模型和解码器后，可用中英文预置音色，语速固定 1。提取私人音色还需下载音色编码器。请仅使用有权使用的单人 WAV（2–20 秒、最多 5 MiB），选择录音语言，填写音色名称和准确原文后确认授权。提取后请试听再保存。每用户最多 32 个音色。
 
-### 安装 NeuTTS 运行时
+### NeuTTS 运行时
+
+**官方 Docker 镜像（amd64、arm64）已包含运行时、预置音色和文本数据。** 无需另装 Python 或设置环境变量。进入文章朗读设置下载模型即可；请持久化 `/data`。许可及第三方声明在镜像的 `/usr/share/licenses/neutts/`。
+
+#### 非 Docker 部署与原生客户端
 
 模型及运行时有独立的[许可和商用限制](https://github.com/neuphonic/neutts/blob/v2.0.1/LICENSE)，使用前请核对。Web 不下载或加载用户上传的原生库。管理员在运行 Raindrop 的机器上安装官方 2.0.1 wheel 中的原生库、`neutts-data/` 和 `voices/`，例如从仓库或发行包根目录执行：
 
@@ -22,7 +26,7 @@ python3 -m pip install --only-binary=:all: --no-deps --require-hashes \
 export RAINDROP_NEUTTS_RUNTIME=/opt/raindrop-neu/neutts
 ```
 
-将此变量加入服务或客户端的启动环境并重启。只能指向可信、不可由普通用户修改的绝对路径；Docker 中请只读挂载到容器内同一路径。运行时不需要 Python 进程。官方 wheel 支持 Linux x86_64 / ARM64、Windows x64、macOS ARM64，x86_64 需 AVX2 和 FMA。Android、Intel Mac 可选其他后端。
+将此变量加入服务或客户端的启动环境并重启。只能指向可信、不可由普通用户修改的绝对路径。运行时不需要 Python 进程。官方 wheel 支持 Linux x86_64 / ARM64、Windows x64、macOS ARM64，x86_64 需 AVX2 和 FMA。Android、Intel Mac 可选其他后端。
 
 模型和按用户隔离的音色文件、名称及录音原文保存在数据目录 `tts/`，原始 WAV 不落盘。请限制目录权限并单独备份，数据库备份不包含这些文件。删除私人音色后如原先已设为默认，请重新选择并保存。
 
