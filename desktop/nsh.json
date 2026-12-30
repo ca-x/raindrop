@@ -1,7 +1,7 @@
 {
   "name": "Raindrop",
   "id": "io.github.cax.raindrop",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "build": 1,
   "icon": "raindrop.png",
   "rust": ".",
@@ -11,7 +11,8 @@
   "singleInstance": true,
   "capabilities": {
     "openUrl": { "schemes": ["https", "http"] },
-    "application": true
+    "application": true,
+    "picker": true
   },
   "android": { "targetSdk": 36 },
   "window": { "title": "Raindrop" },

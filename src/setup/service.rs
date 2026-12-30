@@ -52,6 +52,9 @@ pub enum SetupMode {
 }
 
 impl SetupService {
+    pub(crate) fn speech_dir(&self) -> PathBuf {
+        self.inner.data_dir.join("tts")
+    }
     #[must_use]
     pub fn required(
         data_dir: impl AsRef<Path>,

@@ -776,4 +776,28 @@ mod speech_tests {
         let loaded: crate::speech::Config = api.read("api/v1/plugins/tts").unwrap();
         assert_eq!(loaded, saved);
     }
+    #[test]
+    fn local_speech_backend_and_inventory_use_the_embedded_router() {
+        let directory = tempfile::tempdir().unwrap();
+        let api = Api::isolated(directory.path().to_path_buf()).unwrap();
+        let assets: serde_json::Value = api.read("api/v1/plugins/tts/assets").unwrap();
+        assert_eq!(assets["admin"], true);
+        assert!(
+            assets["models"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|m| m["id"] == "suqing")
+        );
+        let mut draft: serde_json::Value = api.read("api/v1/plugins/tts").unwrap();
+        draft["backend"] = "mili".into();
+        draft["model"] = "mili-tts-zh".into();
+        draft["voice"] = "suqing".into();
+        let config: crate::speech::Config = serde_json::from_value(draft).unwrap();
+        let body = config.draft("not-for-local", true);
+        assert!(body.get("apiKey").is_none());
+        let saved: crate::speech::Config =
+            api.write(Method::PUT, "api/v1/plugins/tts", &body).unwrap();
+        assert_eq!(saved.draft("", false)["backend"], "mili");
+    }
 }

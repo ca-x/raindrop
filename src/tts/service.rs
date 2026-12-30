@@ -32,6 +32,7 @@ pub struct SpeechPlan {
 }
 
 pub struct SpeechService {
+    local: Option<std::path::PathBuf>,
     repository: SpeechRepository,
     feeds: FeedRepository,
     transport: Arc<dyn ProviderTransport>,
@@ -45,10 +46,16 @@ impl SpeechService {
         transport: Arc<dyn ProviderTransport>,
     ) -> Self {
         Self {
+            local: None,
             repository,
             feeds,
             transport,
         }
+    }
+
+    pub(crate) fn with_local(mut self, path: std::path::PathBuf) -> Self {
+        self.local = Some(path);
+        self
     }
 
     pub async fn test(&self, user_id: &str, draft: SpeechDraft) -> Result<Vec<u8>, SpeechError> {
@@ -68,7 +75,8 @@ impl SpeechService {
         if !settings.is_enabled {
             return Err(SpeechError::Disabled);
         }
-        self.article_plan(user_id, entry_id, revision).await
+        self.article_plan(user_id, entry_id, revision, settings.backend.remote())
+            .await
     }
 
     pub async fn speak(
@@ -85,7 +93,9 @@ impl SpeechService {
         if !settings.is_enabled {
             return Err(SpeechError::Disabled);
         }
-        let plan = self.article_plan(user_id, entry_id, revision).await?;
+        let plan = self
+            .article_plan(user_id, entry_id, revision, settings.backend.remote())
+            .await?;
         if plan.content_hash != content_hash {
             return Err(SpeechError::Conflict);
         }
@@ -101,6 +111,7 @@ impl SpeechService {
         user_id: &str,
         entry_id: &str,
         revision: i64,
+        remote: bool,
     ) -> Result<SpeechPlan, SpeechError> {
         if uuid::Uuid::parse_str(entry_id).is_err() {
             return Err(SpeechError::InvalidInput);
@@ -121,7 +132,8 @@ impl SpeechService {
             segments.insert(0, title);
         }
         let text = segments.join("\n\n");
-        let chunks = raindrop_tts::article_chunks(&text).map_err(|_| SpeechError::InvalidInput)?;
+        let chunks = raindrop_tts::article_chunks_with_limit(&text, if remote { 600 } else { 120 })
+            .map_err(|_| SpeechError::InvalidInput)?;
         let snapshot = serde_json::to_vec(&(
             raindrop_tts::PLUGIN_KEY,
             user_id,
@@ -145,6 +157,10 @@ impl SpeechService {
         key: Option<SecretString>,
         text: &str,
     ) -> Result<Vec<u8>, SpeechError> {
+        if !settings.backend.remote() {
+            let root = self.local.clone().ok_or(SpeechError::Disabled)?;
+            return super::local::synthesize(root, user_id, settings, text).await;
+        }
         let endpoint = speech_endpoint(&settings.base_url)?;
         let mut headers = vec![
             ProviderHeader::public(CONTENT_TYPE, HeaderValue::from_static("application/json")),

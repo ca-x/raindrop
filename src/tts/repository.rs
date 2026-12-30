@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use super::local::Backend;
+use std::{collections::BTreeMap, sync::Arc};
 
 use raindrop_tts::SpeechParameters;
 use sea_orm::{
@@ -19,6 +20,10 @@ const SECRET_PURPOSE: &str = "raindrop.tts.api-key.v1";
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpeechConfig {
+    #[serde(default, skip_serializing_if = "Backend::remote")]
+    pub backend: Backend,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub profiles: BTreeMap<Backend, SpeechParameters>,
     pub is_enabled: bool,
     pub base_url: String,
     pub model: String,
@@ -46,6 +51,8 @@ fn deserialize_key<'de, D: Deserializer<'de>>(deserializer: D) -> Result<KeyUpda
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SpeechDraft {
     #[serde(default)]
+    pub backend: Backend,
+    #[serde(default)]
     pub is_enabled: bool,
     pub base_url: String,
     pub model: String,
@@ -62,6 +69,10 @@ pub struct SpeechDraft {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Settings {
+    #[serde(default, skip_serializing_if = "Backend::remote")]
+    pub backend: Backend,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub profiles: BTreeMap<Backend, SpeechParameters>,
     pub is_enabled: bool,
     pub base_url: String,
     pub model: String,
@@ -72,6 +83,8 @@ pub(super) struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            backend: Backend::Openai,
+            profiles: BTreeMap::new(),
             is_enabled: false,
             base_url: "https://api.openai.com/v1".into(),
             model: "tts-1".into(),
@@ -91,7 +104,7 @@ impl Settings {
     }
 
     fn normalize(mut self) -> Result<Self, SpeechError> {
-        if !self.parameters().is_valid() {
+        if !self.parameters().is_valid() || !self.backend.valid(&self.parameters()) {
             return Err(SpeechError::InvalidInput);
         }
         let endpoint = speech_endpoint(&self.base_url)?;
@@ -153,6 +166,8 @@ impl SpeechRepository {
     ) -> Result<SpeechConfig, SpeechError> {
         let settings = stored_settings(stored)?;
         Ok(SpeechConfig {
+            backend: settings.backend,
+            profiles: settings.profiles,
             is_enabled: settings.is_enabled,
             base_url: settings.base_url,
             model: settings.model,
@@ -177,7 +192,16 @@ impl SpeechRepository {
             return Err(SpeechError::Conflict);
         }
         let revision = draft.revision + 1;
-        let settings = draft_settings(&draft)?;
+        let mut settings = draft_settings(&draft)?;
+        let mut previous = stored_settings(stored.as_ref())?;
+        if !settings.backend.remote() {
+            settings.base_url.clone_from(&previous.base_url);
+        }
+        previous
+            .profiles
+            .insert(previous.backend, previous.parameters());
+        previous.profiles.remove(&settings.backend);
+        settings.profiles = previous.profiles;
         let key = match draft.api_key {
             KeyUpdate::Keep => stored
                 .as_ref()
@@ -238,7 +262,11 @@ impl SpeechRepository {
     ) -> Result<(Settings, i64, Option<SecretString>), SpeechError> {
         let stored = self.stored(user_id).await?;
         let settings = stored_settings(stored.as_ref())?;
-        let key = self.decrypt(user_id, stored.as_ref())?;
+        let key = if settings.backend.remote() {
+            self.decrypt(user_id, stored.as_ref())?
+        } else {
+            None
+        };
         Ok((settings, stored.map_or(0, |row| row.revision), key))
     }
 
@@ -248,6 +276,9 @@ impl SpeechRepository {
         draft: &SpeechDraft,
     ) -> Result<(Settings, Option<SecretString>), SpeechError> {
         let settings = draft_settings(draft)?;
+        if !settings.backend.remote() {
+            return Ok((settings, None));
+        }
         let key = match &draft.api_key {
             KeyUpdate::Clear => None,
             KeyUpdate::Replace(key) => {
@@ -278,9 +309,18 @@ impl SpeechRepository {
 }
 
 fn draft_settings(draft: &SpeechDraft) -> Result<Settings, SpeechError> {
+    if !draft.backend.remote() && !matches!(draft.api_key, KeyUpdate::Keep) {
+        return Err(SpeechError::InvalidInput);
+    }
     Settings {
+        backend: draft.backend,
+        profiles: BTreeMap::new(),
         is_enabled: draft.is_enabled,
-        base_url: draft.base_url.clone(),
+        base_url: if draft.backend.remote() {
+            draft.base_url.clone()
+        } else {
+            Settings::default().base_url
+        },
         model: draft.model.clone(),
         voice: draft.voice.clone(),
         speed: draft.speed,

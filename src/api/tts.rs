@@ -20,18 +20,84 @@ use crate::{
     auth::{CsrfGuard, CurrentUser},
     content::provider::HttpsProviderTransport,
     feeds::FeedRepository,
-    tts::{SpeechConfig, SpeechDraft, SpeechError, SpeechPlan, SpeechRepository, SpeechService},
+    tts::{
+        SpeechConfig, SpeechDraft, SpeechError, SpeechPlan, SpeechRepository, SpeechService, local,
+    },
 };
 
 pub(super) fn router() -> Router<AppState> {
     Router::new()
         .route("/api/v1/plugins/tts", get(get_config).put(put_config))
+        .route("/api/v1/plugins/tts/assets", get(assets))
+        .route("/api/v1/plugins/tts/models/{id}", post(model))
+        .route(
+            "/api/v1/plugins/tts/voices",
+            post(extract_voice).layer(axum::extract::DefaultBodyLimit::max(8 * 1024 * 1024)),
+        )
+        .route(
+            "/api/v1/plugins/tts/voices/{id}",
+            axum::routing::delete(remove_voice),
+        )
         .route("/api/v1/plugins/tts/test", post(test_connection))
         .route("/api/v1/plugins/tts/entries/{entry_id}/plan", post(plan))
         .route("/api/v1/plugins/tts/entries/{entry_id}/speak", post(speak))
         .layer(middleware::map_response(sensitive_cache_headers))
 }
 
+async fn assets(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    local::inventory(state.setup.speech_dir(), &user.id, user.is_admin())
+        .await
+        .map(Json)
+        .map_err(map_error)
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ModelAction {
+    remove: bool,
+}
+async fn model(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    _csrf: CsrfGuard,
+    Path(id): Path<String>,
+    ApiJson(action): ApiJson<ModelAction>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    if !user.is_admin() {
+        return Err(ApiError::forbidden());
+    }
+    let _permits = admit(&state, &user.id)?;
+    local::change_model(state.setup.speech_dir(), &id, action.remove)
+        .await
+        .map_err(map_error)?;
+    Ok(Json(serde_json::json!({"ok":true})))
+}
+async fn extract_voice(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    _csrf: CsrfGuard,
+    ApiJson(recording): ApiJson<local::Recording>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _permits = admit(&state, &user.id)?;
+    let id = local::extract(state.setup.speech_dir(), &user.id, recording)
+        .await
+        .map_err(map_error)?;
+    Ok(Json(serde_json::json!({"id":id})))
+}
+async fn remove_voice(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    _csrf: CsrfGuard,
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _permits = admit(&state, &user.id)?;
+    local::remove_voice(state.setup.speech_dir(), &user.id, &id)
+        .await
+        .map_err(map_error)?;
+    Ok(Json(serde_json::json!({"ok":true})))
+}
 async fn get_config(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
@@ -121,7 +187,14 @@ async fn speak(
 fn audio_response(audio: Vec<u8>) -> Response {
     (
         [
-            (CONTENT_TYPE, "audio/mpeg"),
+            (
+                CONTENT_TYPE,
+                if audio.starts_with(b"RIFF") {
+                    "audio/wav"
+                } else {
+                    "audio/mpeg"
+                },
+            ),
             (X_CONTENT_TYPE_OPTIONS, "nosniff"),
         ],
         audio,
@@ -151,7 +224,8 @@ fn service(state: &AppState) -> Result<SpeechService, ApiError> {
         SpeechRepository::new(database.clone(), state.provider_keyring()),
         FeedRepository::new(database),
         transport,
-    ))
+    )
+    .with_local(state.setup.speech_dir()))
 }
 
 fn admit(
@@ -194,7 +268,7 @@ fn map_error(error: SpeechError) -> ApiError {
         SpeechError::InvalidInput => "Invalid speech configuration or input",
         SpeechError::Conflict => "Speech configuration or article changed; reload before retrying",
         SpeechError::Disabled => "Speech playback is disabled",
-        SpeechError::NotFound => "Article not found",
+        SpeechError::NotFound => "Article, model or voice not found",
         SpeechError::KeyringUnavailable => "Speech credential encryption is unavailable",
         SpeechError::UpstreamAuth => "Speech provider authentication failed",
         SpeechError::UpstreamInvalid => "Speech provider returned invalid audio",

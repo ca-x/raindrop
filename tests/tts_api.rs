@@ -951,3 +951,95 @@ async fn execution_rate_budget_is_per_user_and_independent_of_config_mutations()
     fixture.get(0).await.ok();
     assert_eq!(fixture.transport.requests().len(), 513);
 }
+
+#[tokio::test]
+async fn backend_switch_preserves_profiles_and_never_forwards_local_requests() {
+    let fixture = Fixture::new().await;
+    let mut remote = config(0);
+    remote["apiKey"] = json!(SECRET);
+    fixture.save(0, remote).await.ok();
+    let mut local = json!({"backend":"mili","isEnabled":true,"baseUrl":"","model":"mili-tts-zh","voice":"suqing","speed":1.0,"revision":1});
+    let saved = fixture.save(0, local.clone()).await;
+    saved.ok();
+    assert_eq!(saved.json()["profiles"]["openai"]["speed"], 1.25);
+    assert_eq!(saved.json()["baseUrl"], "https://speech.example/v1");
+    assert_eq!(saved.json()["hasApiKey"], true);
+    fixture
+        .preview(0, local.clone())
+        .await
+        .error(StatusCode::NOT_FOUND, "TTS_NOT_FOUND");
+    local["voice"] = json!("../suqing");
+    fixture
+        .preview(0, local)
+        .await
+        .error(StatusCode::BAD_REQUEST, "TTS_INVALID_INPUT");
+    assert!(fixture.transport.requests().is_empty());
+    let saved = fixture.save(0, config(2)).await;
+    saved.ok();
+    assert_eq!(saved.json()["profiles"]["mili"]["voice"], "suqing");
+    assert!(fixture.get(1).await.json().get("profiles").is_none());
+    fixture
+        .request(
+            Method::POST,
+            &format!("{CONFIG}/models/suqing"),
+            Some(json!({"remove":true})),
+            Some(0),
+            true,
+        )
+        .await
+        .error(StatusCode::FORBIDDEN, "FORBIDDEN");
+}
+
+#[tokio::test]
+#[ignore = "requires pinned TTS files and RAINDROP_NEUTTS_RUNTIME"]
+async fn local_wav_and_private_voice_round_trip() {
+    use base64::engine::general_purpose::STANDARD;
+    let f = Fixture::new().await;
+    let root = f._data.path().join("tts");
+    std::fs::create_dir(&root).unwrap();
+    for entry in std::fs::read_dir(std::env::var("RAINDROP_TEST_MODELS").unwrap()).unwrap() {
+        let entry = entry.unwrap();
+        if entry.path().extension().is_some_and(|s| s == "gguf") {
+            std::fs::copy(entry.path(), root.join(entry.file_name())).unwrap();
+        }
+    }
+    let text = "你好，这是一段用来测试朗读功能的中文语音。";
+    let mut d = json!({"isEnabled":true,"baseUrl":"","backend":"mili","model":"mili-tts-zh","voice":"suqing","speed":1.,"text":text});
+    let wav = f.preview(0, d.clone()).await;
+    wav.ok();
+    assert_eq!(wav.headers[CONTENT_TYPE], "audio/wav");
+    assert!(wav.body.len() > 64000);
+    let recording = json!({
+        "name": "test", "lang": "zh", "transcript": text,
+        "wav": STANDARD.encode(wav.body), "consent": true
+    });
+    let created = f
+        .request(
+            Method::POST,
+            &format!("{CONFIG}/voices"),
+            Some(recording),
+            Some(0),
+            true,
+        )
+        .await;
+    created.ok();
+    let id = created.json()["id"].clone();
+    d["backend"] = json!("neutts");
+    d["model"] = json!("neutts-mini-1");
+    d["voice"] = id.clone();
+    let cloned = f.preview(0, d.clone()).await;
+    cloned.ok();
+    assert!(cloned.body.starts_with(b"RIFF"));
+    f.preview(1, d)
+        .await
+        .error(StatusCode::NOT_FOUND, "TTS_NOT_FOUND");
+    f.request(
+        Method::DELETE,
+        &format!("{CONFIG}/voices/{}", id.as_str().unwrap()),
+        None,
+        Some(0),
+        true,
+    )
+    .await
+    .ok();
+}

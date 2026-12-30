@@ -100,6 +100,24 @@ fn dispatch(api: &Api, action: &str, mut args: Value) -> Result<Value, ApiError>
             Ok(json!(api.patch(id(&args)?, patch)?))
         }
         "voice" => Ok(json!({"config":api.read::<Config>("api/v1/plugins/tts")?,"voices":VOICES})),
+        "extractVoice" => {
+            api.write::<Value>(reqwest::Method::POST, "api/v1/plugins/tts/voices", &args)
+        }
+        "deleteVoice" => api.write::<Value>(
+            reqwest::Method::DELETE,
+            &format!("api/v1/plugins/tts/voices/{}", id(&args)?),
+            &json!({}),
+        ),
+        "voiceAssets" => api.read::<Value>("api/v1/plugins/tts/assets"),
+        "voiceModel" => {
+            let id = id(&args)?;
+            api.write::<Value>(
+                reqwest::Method::POST,
+                &format!("api/v1/plugins/tts/models/{id}"),
+                &json!({"remove":args["remove"]}),
+            )?;
+            api.read::<Value>("api/v1/plugins/tts/assets")
+        }
         "preview" | "saveVoice" => {
             let config: Config =
                 serde_json::from_value(args["config"].take()).map_err(|_| ApiError::Response)?;

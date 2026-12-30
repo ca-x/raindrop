@@ -1,0 +1,7 @@
+# Official PyPI wheels, in order: macOS arm64, Linux aarch64, Linux x86_64, Windows amd64.
+# Use --only-binary=:all: --no-deps --require-hashes. This is not a Python runtime dependency.
+neutts==2.0.1 \
+    --hash=sha256:70d7bbab02e3ddc6d646acc1afeb31b5015ab15a8fbcc936f87f1574d814b8dc \
+    --hash=sha256:0342b5bb11134322873d29cf8ab0f118139b65dd06a362fc28c40d9a77aa3dc7 \
+    --hash=sha256:fcd679b7a0c96fd3c76f417a00dfbf998758d9ea111354b85f90563f12f3c3d9 \
+    --hash=sha256:32365bbc0da068cff984c03591e3e5c38aeb89910306ea00002c4676917115b9

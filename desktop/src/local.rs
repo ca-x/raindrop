@@ -211,7 +211,11 @@ impl Local {
             path,
             body,
             &Cancellation::default(),
-            Duration::from_secs(105),
+            if path.starts_with("/api/v1/plugins/tts/models/") {
+                Duration::from_secs(195)
+            } else {
+                Duration::from_secs(105)
+            },
         )
     }
 
@@ -231,7 +235,7 @@ impl Local {
             .header("cookie", self.cookie.as_str())
             .header("x-csrf-token", self.csrf.as_str());
         if body.is_some() {
-            request = request.header("accept", "application/json, audio/mpeg");
+            request = request.header("accept", "application/json, audio/mpeg, audio/wav");
         }
         let request = request
             .body(Body::from(body.unwrap_or_default().to_owned()))
@@ -243,7 +247,8 @@ impl Local {
                 response = tokio::time::timeout(timeout, async {
                     let response = self.router.clone().oneshot(request).await.map_err(|_| ApiError::LocalData)?;
                     let status = response.status().as_u16();
-                    let bytes = to_bytes(response.into_body(), 8 * 1024 * 1024).await.map_err(|_| ApiError::Response)?;
+                    let limit = if response.headers().get("content-type").is_some_and(|v| v == "audio/wav") { 24 } else { 8 };
+                    let bytes = to_bytes(response.into_body(), limit * 1024 * 1024).await.map_err(|_| ApiError::Response)?;
                     Ok((status, bytes.to_vec()))
                 }) => response.map_err(|_| ApiError::Transport)?,
             }

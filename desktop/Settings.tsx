@@ -1,4 +1,4 @@
-import { cleanup, computed, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, Picker, Scroll, signal, Text, View } from "nsh";
 import { Button, Input } from "nsh-ui";
 import { ChevronLeft, Cloud, Pause, Play, Square, Volume2 } from "nsh-icon-kubai";
 import { Action, Row, touch } from "./controls";
@@ -91,7 +91,7 @@ function Options() {
           )}
         </Text>
       </If>
-      <Text class="text-muted-foreground text-xs">Raindrop 0.3.0 · NSH 0.11.1</Text>
+      <Text class="text-muted-foreground text-xs">Raindrop 0.4.0 · NSH 0.11.1</Text>
     </View>
   );
 }
@@ -171,9 +171,15 @@ function Exchange() {
                 <View class="gap-1">
                   <Text>{p.url}</Text>
                   <If when={p.status === "Unknown"}>
-                    <Text>{t("结果未知，只核对，不重复发送", "Unconfirmed: recheck only, never resend")}</Text>
+                    <Text>
+                      {t("结果未知，只核对，不重复发送", "Unconfirmed: recheck only, never resend")}
+                    </Text>
                   </If>
-                  <Button variant="outline" disabled={busy()} onPress={() => exchange("cancel", { id: p.id })}>
+                  <Button
+                    variant="outline"
+                    disabled={busy()}
+                    onPress={() => exchange("cancel", { id: p.id })}
+                  >
                     {t("移出队列", "Remove from queue")}
                   </Button>
                 </View>
@@ -319,7 +325,32 @@ export function Player() {
     </If>
   );
 }
+type Backend = "openai" | "mili" | "neutts";
+type VoiceProfile = { model: string; voice: string; speed: number };
+type Assets = {
+  runtime: boolean;
+  models: { id: string; size: number; installed: boolean }[];
+  stock: string[];
+  voices: { id: string; name: string }[];
+};
+const backends: Backend[] = ["openai", "mili", "neutts"];
+const defaults: Record<Backend, VoiceProfile> = {
+  openai: { model: "tts-1", voice: "alloy", speed: 1 },
+  mili: { model: "mili-tts-zh", voice: "suqing", speed: 1 },
+  neutts: { model: "neutts-mini-1", voice: "mei", speed: 1 },
+};
+const names: Record<string, string> = {
+  suqing: "苏晴",
+  linxi: "林溪",
+  luchuan: "陆川",
+  yomi: "Yomi",
+  openai: "OpenAI API",
+  mili: "Mili TTS",
+  neutts: "NeuTTS Mini 1",
+};
 type Config = {
+  backend?: Backend;
+  profiles?: Partial<Record<Backend, VoiceProfile>>;
   isEnabled: boolean;
   baseUrl: string;
   model: string;
@@ -330,6 +361,13 @@ type Config = {
   revision: number;
 };
 function Voice() {
+  const assets = signal<Assets>(),
+    current = signal<Backend>("openai"),
+    confirm = signal(""),
+    name = signal(""),
+    transcript = signal(""),
+    lang = signal("zh"),
+    pending = signal("");
   const config = signal<Config>(),
     voices = signal<string[][]>([]),
     key = signal(""),
@@ -340,14 +378,84 @@ function Voice() {
   };
   void call<{ config: Config; voices: string[][] }>("voice")
     .then((data) => {
+      current.set(data.config.backend ?? "openai");
       config.set(data.config);
       voices.set(data.voices);
     })
     .catch(fail);
+  const backend = () => config()?.backend ?? "openai";
+  const neu = () => backend() === "neutts";
+  const local = () => backend() !== "openai";
+  const refresh = async () => assets.set(await call<Assets>("voiceAssets"));
+  void refresh().catch(fail);
+  const select = (id: Backend) => {
+    const old = config();
+    if (!old || backend() === id) return;
+    const profiles = {
+      ...old.profiles,
+      [backend()]: { model: old.model, voice: old.voice, speed: old.speed },
+    };
+    update({ profiles, backend: id, ...(profiles[id] ?? defaults[id]) });
+    confirm.set("");
+  };
+  const installed = (id: string) => assets()?.models.some((m) => m.id === id && m.installed);
+  const usable = () =>
+    !local() ||
+    (neu()
+      ? assets()?.runtime && installed("backbone") && installed("decoder")
+      : installed(config()?.voice ?? ""));
+  const options = () =>
+    neu()
+      ? [
+          ...(assets()?.stock ?? []).map((v) => [v, v]),
+          ...(assets()?.voices ?? []).map((v) => [v.id, v.name]),
+        ]
+      : ["suqing", "linxi", "luchuan"].map((v) => [v, names[v]]);
+  const changeModel = (id: string, remove: boolean) => {
+    if (remove && confirm() !== id) {
+      confirm.set(id);
+      return;
+    }
+    void run(async () => {
+      confirm.set("");
+      pending.set(id);
+      try {
+        assets.set(await call<Assets>("voiceModel", { id, remove }));
+      } finally {
+        pending.set("");
+      }
+    });
+  };
+  const extract = () =>
+    run(async () => {
+      const [picked] = await Picker.pickFiles({
+        filters: [{ name: "WAV", extensions: ["wav"] }],
+        maxSize: 5 * 1024 * 1024,
+      });
+      if (!picked) return;
+      if (!picked.file) throw new Error(t("录音不能超过 5 MiB", "Recording exceeds 5 MiB"));
+      const bytes = new Uint8Array(await picked.file.arrayBuffer());
+      let wav = "";
+      // Encode whole base64 triplets without overflowing QuickJS's argument stack.
+      for (let i = 0; i < bytes.length; i += 3072)
+        wav += btoa(String.fromCharCode(...bytes.subarray(i, i + 3072)));
+      const result = await call<{ id: string }>("extractVoice", {
+        name: name(),
+        transcript: transcript(),
+        lang: lang(),
+        consent: true,
+        wav,
+      });
+      await refresh();
+      update({ voice: result.id });
+      name.set("");
+      transcript.set("");
+    });
   const draft = () => ({ config: config(), key: key(), clear: clear() });
   const save = () =>
     run(async () => {
       config.set(await call<Config>("saveVoice", draft()));
+      current.set(backend());
       key.set("");
       clear.set(false);
       notice.set(t("朗读设置已保存", "Voice settings saved"));
@@ -355,75 +463,194 @@ function Voice() {
   return (
     <If when={!!config()}>
       <View class="gap-3">
-        <Text class="text-muted-foreground">
-          {t("朗读会把正文发送至指定语音服务。", "Reading aloud sends text to the configured speech provider.")}
-        </Text>
         <Button variant="outline" onPress={() => update({ isEnabled: !config()?.isEnabled })}>
           {config()?.isEnabled ? t("已启用朗读", "Enabled") : t("已关闭朗读", "Disabled")}
         </Button>
-        <Input value={config()?.baseUrl} placeholder="API URL" onChange={(e) => update({ baseUrl: e.value })} />
-        <Input
-          value={config()?.model}
-          placeholder={t("模型", "Model")}
-          onChange={(e) => update({ model: e.value })}
-        />
-        <Input
-          value={key()}
-          masked
-          placeholder={
-            config()?.hasApiKey ? t("已保存密钥，留空保留", "Key saved, leave blank to keep") : "API Key"
-          }
-          onChange={(e) => {
-            key.set(e.value);
-            clear.set(false);
-          }}
-        />
-        <If when={config()?.hasApiKey}>
+        {backends.map((id) => (
           <Button
-            variant="ghost"
-            onPress={() => {
-              key.set("");
-              clear.set(!clear());
-            }}
-          >
-            {clear() ? t("撤销清除", "Undo clearing") : t("保存时清除密钥", "Clear key on save")}
-          </Button>
+            disabled={busy()}
+            variant={backend() === id ? "default" : "outline"}
+            onPress={() => select(id)}
+          >{`${names[id]}${current() === id ? t(" · 当前默认", " · Default") : ""}`}</Button>
+        ))}
+        <If when={local()}>
+          <View class="gap-2">
+            <Text class="text-muted-foreground">
+              {neu()
+                ? t(
+                    "下载 backbone 和 decoder。提取音色还需 voice-encoder。模型商用受限，请先阅读许可。",
+                    "Download backbone and decoder, plus voice-encoder for extraction. Commercial restrictions apply.",
+                  )
+                : t(
+                    "在本机朗读，下载所选音色即可。Yomi 可选。",
+                    "On device. Download the selected voice. Yomi is optional.",
+                  )}
+            </Text>
+            <If when={neu() && !assets()?.runtime}>
+              <Text>
+                {t(
+                  "请安装 NeuTTS 2.0.1 并设置 RAINDROP_NEUTTS_RUNTIME。",
+                  "Install NeuTTS 2.0.1 and set RAINDROP_NEUTTS_RUNTIME.",
+                )}
+              </Text>
+            </If>
+            {(assets()?.models ?? [])
+              .filter((m) => ["backbone", "decoder", "voice-encoder"].includes(m.id) === neu())
+              .map((m) => (
+                <View class="flex-row items-center gap-2">
+                  <Text class="flex-1">{`${names[m.id] ?? m.id} · ${(m.size / 1e6).toFixed(1)} MB`}</Text>
+                  <Button variant="outline" disabled={busy()} onPress={() => changeModel(m.id, m.installed)}>
+                    {pending() === m.id
+                      ? "…"
+                      : confirm() === m.id
+                        ? t("确认删除", "Confirm")
+                        : m.installed
+                          ? t("删除", "Delete")
+                          : t("下载", "Download")}
+                  </Button>
+                </View>
+              ))}
+            <View class="flex-row flex-wrap gap-2">
+              {options().map((v) => (
+                <Button
+                  variant={config()?.voice === v[0] ? "default" : "outline"}
+                  onPress={() => update({ voice: v[0] })}
+                >
+                  {v[1]}
+                </Button>
+              ))}
+            </View>
+            <If when={neu() && !!usable() && !!installed("voice-encoder")}>
+              <Text>
+                {t(
+                  "提取音色 · 仅限获授权的 2–20 秒 WAV，最多 5 MiB",
+                  "Extract from an authorized 2–20s WAV, up to 5 MiB",
+                )}
+              </Text>
+              <Input
+                value={name()}
+                onChange={(e) => name.set(e.value)}
+                placeholder={t("音色名称", "Voice name")}
+              />
+              <Input
+                value={transcript()}
+                onChange={(e) => transcript.set(e.value)}
+                placeholder={t("录音原文", "Transcript")}
+              />
+              <Button variant="ghost" onPress={() => lang.set(lang() === "zh" ? "en" : "zh")}>
+                {lang() === "zh" ? "中文" : "English"}
+              </Button>
+              <Button disabled={busy() || !name().trim() || !transcript().trim()} onPress={extract}>
+                {t("确认已授权，选取 WAV 并提取", "I have permission · Pick WAV and extract")}
+              </Button>
+            </If>
+            {(assets()?.voices ?? [])
+              .filter((v) => neu() && v.id === config()?.voice)
+              .map((v) => (
+                <Button
+                  variant="ghost"
+                  disabled={busy()}
+                  onPress={() => {
+                    if (confirm() !== v.id) {
+                      confirm.set(v.id);
+                      return;
+                    }
+                    void run(async () => {
+                      await call("deleteVoice", { id: v.id });
+                      await refresh();
+                      update({ voice: "mei" });
+                      confirm.set("");
+                    });
+                  }}
+                >
+                  {confirm() === v.id ? t("确认删除音色", "Confirm deletion") : t("删除音色", "Delete voice")}
+                </Button>
+              ))}
+          </View>
         </If>
-        <Input
-          value={config()?.voice}
-          placeholder={t("音色", "Voice")}
-          onChange={(e) => update({ voice: e.value })}
-        />
-        <View class="flex-row flex-wrap gap-2">
-          {voices().map((v) => (
+        <If when={!local()}>
+          <View class="gap-3">
+            <Text class="text-muted-foreground">
+              {t(
+                "朗读会把正文发送至指定语音服务。",
+                "Reading aloud sends text to the configured speech provider.",
+              )}
+            </Text>
+            <Input
+              value={config()?.baseUrl}
+              placeholder="API URL"
+              onChange={(e) => update({ baseUrl: e.value })}
+            />
+            <Input
+              value={config()?.model}
+              placeholder={t("模型", "Model")}
+              onChange={(e) => update({ model: e.value })}
+            />
+            <Input
+              value={key()}
+              masked
+              placeholder={
+                config()?.hasApiKey ? t("已保存密钥，留空保留", "Key saved, leave blank to keep") : "API Key"
+              }
+              onChange={(e) => {
+                key.set(e.value);
+                clear.set(false);
+              }}
+            />
+            <If when={config()?.hasApiKey}>
+              <Button
+                variant="ghost"
+                onPress={() => {
+                  key.set("");
+                  clear.set(!clear());
+                }}
+              >
+                {clear() ? t("撤销清除", "Undo clearing") : t("保存时清除密钥", "Clear key on save")}
+              </Button>
+            </If>
+            <Input
+              value={config()?.voice}
+              placeholder={t("音色", "Voice")}
+              onChange={(e) => update({ voice: e.value })}
+            />
+            <View class="flex-row flex-wrap gap-2">
+              {voices().map((v) => (
+                <Button
+                  variant={config()?.voice === v[0] ? "default" : "outline"}
+                  onPress={() => update({ voice: v[0] })}
+                >
+                  {v[1]}
+                </Button>
+              ))}
+            </View>
+          </View>
+        </If>
+        <If when={!neu()}>
+          <View class="flex-row gap-3 items-center">
             <Button
-              variant={config()?.voice === v[0] ? "default" : "outline"}
-              onPress={() => update({ voice: v[0] })}
+              variant="outline"
+              onPress={() =>
+                update({ speed: Math.max(0.5, Number(((config()?.speed ?? 1) - 0.1).toFixed(1))) })
+              }
             >
-              {v[1]}
+              −
             </Button>
-          ))}
-        </View>
-        <View class="flex-row gap-3 items-center">
-          <Button
-            variant="outline"
-            onPress={() => update({ speed: Math.max(0.5, Number(((config()?.speed ?? 1) - 0.1).toFixed(1))) })}
-          >
-            −
-          </Button>
-          <Text>{`${config()?.speed}×`}</Text>
-          <Button
-            variant="outline"
-            onPress={() => update({ speed: Math.min(2, Number(((config()?.speed ?? 1) + 0.1).toFixed(1))) })}
-          >
-            +
-          </Button>
-        </View>
-        <Button variant="outline" onPress={() => audio("preview", draft())}>
+            <Text>{`${config()?.speed}×`}</Text>
+            <Button
+              variant="outline"
+              onPress={() =>
+                update({ speed: Math.min(2, Number(((config()?.speed ?? 1) + 0.1).toFixed(1))) })
+              }
+            >
+              +
+            </Button>
+          </View>
+        </If>
+        <Button disabled={busy() || !usable()} variant="outline" onPress={() => audio("preview", draft())}>
           {t("试听", "Preview")}
         </Button>
-        <Button disabled={busy()} onPress={save}>
-          {t("保存", "Save")}
+        <Button disabled={busy() || (!!config()?.isEnabled && !usable())} onPress={save}>
+          {backend() === current() ? t("保存", "Save") : t("保存并设为默认", "Save as default")}
         </Button>
       </View>
     </If>

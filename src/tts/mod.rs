@@ -1,3 +1,4 @@
+pub(crate) mod local;
 mod repository;
 mod service;
 

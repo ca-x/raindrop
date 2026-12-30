@@ -54,7 +54,17 @@ impl SpeechParameters {
 pub struct SpeechInputError;
 
 pub fn article_chunks(text: &str) -> Result<Vec<String>, SpeechInputError> {
-    if text.trim().is_empty() || text.chars().count() > MAX_ARTICLE_CHARACTERS {
+    article_chunks_with_limit(text, MAX_CHUNK_CHARACTERS)
+}
+
+pub fn article_chunks_with_limit(
+    text: &str,
+    limit: usize,
+) -> Result<Vec<String>, SpeechInputError> {
+    if !(2..=MAX_CHUNK_CHARACTERS).contains(&limit)
+        || text.trim().is_empty()
+        || text.chars().count() > MAX_ARTICLE_CHARACTERS
+    {
         return Err(SpeechInputError);
     }
     let mut chunks = Vec::new();
@@ -64,7 +74,7 @@ pub fn article_chunks(text: &str) -> Result<Vec<String>, SpeechInputError> {
         chunk.push(character);
         characters += 1;
         let sentence_end = matches!(character, '\n' | '。' | '！' | '？' | '.' | '!' | '?');
-        if characters == MAX_CHUNK_CHARACTERS || characters >= 300 && sentence_end {
+        if characters == limit || characters >= limit / 2 && sentence_end {
             if !chunk.trim().is_empty() {
                 chunks.push(chunk.clone());
             }

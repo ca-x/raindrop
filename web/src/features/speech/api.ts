@@ -4,7 +4,15 @@ import {
   invalidResponseError,
 } from "../../shared/api/client"
 
+export type Backend = "openai" | "mili" | "neutts"
+export interface Profile {
+  model: string
+  voice: string
+  speed: number
+}
 export interface SpeechConfig {
+  backend?: Backend
+  profiles?: Partial<Record<Backend, Profile>>
   isEnabled: boolean
   baseUrl: string
   model: string
@@ -16,7 +24,7 @@ export interface SpeechConfig {
 }
 export type SpeechDraft = Omit<
   SpeechConfig,
-  "hasApiKey" | "keyringAvailable"
+  "hasApiKey" | "keyringAvailable" | "profiles"
 > & { apiKey?: string | null }
 export interface SpeechPlan {
   entryId: string
@@ -85,7 +93,9 @@ async function audio(
 ) {
   const response = await apiResponse(path, mutation(csrf, body, signal))
   if (
-    response.headers.get("content-type")?.split(";")[0]?.trim() !== "audio/mpeg"
+    !["audio/mpeg", "audio/wav"].includes(
+      response.headers.get("content-type")?.split(";")[0]?.trim() ?? "",
+    )
   )
     throw invalidResponseError()
   return response.blob()
@@ -131,4 +141,39 @@ export function speakChunk(
     { contentHash, chunkIndex },
     signal,
   )
+}
+export interface Assets {
+  admin: boolean
+  runtime: boolean
+  stock: string[]
+  models: { id: string; size: number; installed: boolean }[]
+  voices: { id: string; name: string }[]
+}
+export const getAssets = (signal?: AbortSignal) =>
+  apiRequest(`${ROOT}/assets`, { signal }) as Promise<Assets>
+export const changeModel = (csrf: string, id: string, remove: boolean) =>
+  apiRequest(
+    `${ROOT}/models/${encodeURIComponent(id)}`,
+    mutation(csrf, { remove }),
+  )
+export const deleteVoice = (csrf: string, id: string) =>
+  apiRequest(`${ROOT}/voices/${encodeURIComponent(id)}`, {
+    ...mutation(csrf, {}),
+    method: "DELETE",
+  })
+export async function extractVoice(
+  csrf: string,
+  file: File,
+  fields: { name: string; transcript: string; lang: string; consent: boolean },
+) {
+  const wav = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(",")[1]!)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+  return (await apiRequest(
+    `${ROOT}/voices`,
+    mutation(csrf, { ...fields, wav }),
+  )) as { id: string }
 }

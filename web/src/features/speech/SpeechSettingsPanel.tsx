@@ -16,10 +16,19 @@ import {
   speechEvents,
   testSpeech,
   type SpeechConfig,
+  type Backend,
+  type Profile,
   type SpeechDraft,
 } from "./api"
 import { SpeechPlayback, type PlaybackState } from "./playback"
 
+import { LocalSpeech } from "./LocalSpeech"
+import "./speech.css"
+const defaults: Record<Backend, Profile> = {
+  openai: { model: "tts-1", voice: "alloy", speed: 1 },
+  mili: { model: "mili-tts-zh", voice: "suqing", speed: 1 },
+  neutts: { model: "neutts-mini-1", voice: "mei", speed: 1 },
+}
 export const VOICES = [
   ["zh-CN-YunyangNeural", "云扬 · zh-CN-YunyangNeural"],
   ["zh-CN-XiaoxiaoNeural", "晓晓 · zh-CN-XiaoxiaoNeural"],
@@ -38,6 +47,9 @@ export function SpeechSettingsPanel({
   const translate = (key: string) => i18n._(`speech.${key}`)
   const [draft, setDraft] = useState<SpeechDraft>()
   const [config, setConfig] = useState<SpeechConfig>()
+  const [ready, setReady] = useState(false)
+  const [managing, setManaging] = useState(false)
+  const cache = useRef<Partial<Record<Backend, SpeechDraft>>>({})
   const [custom, setCustom] = useState(false)
   const [text, setText] = useState("")
   const [error, setError] = useState(false)
@@ -78,6 +90,8 @@ export function SpeechSettingsPanel({
   }
   const valid = () => {
     if (!draft) return false
+    if (draft.backend && draft.backend !== "openai")
+      return ready || !draft.isEnabled
     try {
       const url = new URL(draft.baseUrl)
       return (
@@ -101,8 +115,33 @@ export function SpeechSettingsPanel({
     ) : (
       <Spinner label={translate("loading")} />
     )
+  const active = config.backend ?? "openai"
+  const editing = draft.backend ?? "openai"
+  const local = editing !== "openai"
+  const switchTo = (backend: Backend) => {
+    if (backend === editing) return
+    cache.current[editing] = draft
+    const profile = config.profiles?.[backend] ?? defaults[backend]
+    const next = cache.current[backend] ?? {
+      ...toDraft(config),
+      backend,
+      ...profile,
+    }
+    setReady(false)
+    setCustom(!VOICES.some(([id]) => id === next.voice))
+    update({
+      ...next,
+      isEnabled: draft.isEnabled,
+      apiKey: next.apiKey,
+      backend,
+    })
+  }
   const busy =
-    saving || state === "loading" || state === "playing" || state === "paused"
+    managing ||
+    saving ||
+    state === "loading" ||
+    state === "playing" ||
+    state === "paused"
   return (
     <form
       onSubmit={(event) => {
@@ -119,6 +158,7 @@ export function SpeechSettingsPanel({
             if (requests.current.signal.aborted) return
             setConfig(config)
             setDraft(toDraft(config))
+            cache.current = {}
             setSaved(true)
             configChanged()
           })
@@ -141,88 +181,144 @@ export function SpeechSettingsPanel({
           onChange={(isEnabled) => update({ isEnabled })}
           isDisabled={busy}
         />
-        <TextInput
-          label={translate("baseUrl")}
-          description={translate("baseUrlHelp")}
-          value={draft.baseUrl}
-          onChange={(baseUrl) => update({ baseUrl })}
-          isDisabled={busy}
-          width="100%"
-        />
-        <TextInput
-          label={translate("apiKey")}
-          type="password"
-          description={translate(config.hasApiKey ? "keySaved" : "keyOptional")}
-          value={draft.apiKey ?? ""}
-          onChange={(apiKey) => update({ apiKey: apiKey || undefined })}
-          isDisabled={busy || !config.keyringAvailable}
-          width="100%"
-        />
-        {!config.keyringAvailable ? (
-          <p className="reader-preference-description">
-            {translate("keyringUnavailable")}
-          </p>
-        ) : null}
-        {config.hasApiKey ? (
-          <Button
-            label={translate(draft.apiKey === null ? "keepKey" : "clearKey")}
-            variant="secondary"
-            isDisabled={busy}
-            onClick={() =>
-              update({ apiKey: draft.apiKey === null ? undefined : null })
-            }
+        <fieldset className="speech-backends" disabled={busy}>
+          <legend>{translate("backends")}</legend>
+          {(["openai", "mili", "neutts"] as const).map((id) => (
+            <label key={id}>
+              <input
+                type="radio"
+                name="backend"
+                value={id}
+                checked={editing === id}
+                onChange={() => switchTo(id)}
+              />
+              <span>
+                <strong>
+                  {id === "openai"
+                    ? translate("openai")
+                    : id === "mili"
+                      ? "Mili TTS"
+                      : "NeuTTS Mini 1"}
+                </strong>
+                <small>
+                  {translate(id === "openai" ? "cloud" : "server")} ·{" "}
+                  {
+                    (id === editing
+                      ? draft
+                      : id === active
+                        ? config
+                        : (config.profiles?.[id] ?? defaults[id])
+                    ).model
+                  }
+                </small>
+              </span>
+              {active === id && <small>{translate("current")}</small>}
+            </label>
+          ))}
+        </fieldset>
+        {local ? (
+          <LocalSpeech
+            key={editing}
+            neu={editing === "neutts"}
+            csrf={csrfToken}
+            busy={busy}
+            voice={draft.voice}
+            select={(voice) => update({ voice })}
+            ready={setReady}
+            managing={setManaging}
           />
-        ) : null}
-        {draft.apiKey === null ? (
-          <p role="status">{translate("keyCleared")}</p>
-        ) : null}
-        <TextInput
-          label={translate("model")}
-          value={draft.model}
-          onChange={(model) => update({ model })}
-          isDisabled={busy}
-          width="100%"
-        />
-        <Selector
-          label={translate("voice")}
-          description={translate("voiceHelp")}
-          value={custom ? "CUSTOM" : draft.voice}
-          options={[
-            ...VOICES.map(([value, label]) => ({
-              value: value!,
-              label: label!,
-            })),
-            { value: "CUSTOM", label: translate("custom") },
-          ]}
-          onChange={(voice) => {
-            setCustom(voice === "CUSTOM")
-            if (voice !== "CUSTOM") update({ voice })
-          }}
-          isDisabled={busy}
-          width="100%"
-        />
-        {custom ? (
-          <TextInput
-            label={translate("customVoice")}
-            value={draft.voice}
-            onChange={(voice) => update({ voice })}
+        ) : (
+          <>
+            <TextInput
+              label={translate("baseUrl")}
+              description={translate("baseUrlHelp")}
+              value={draft.baseUrl}
+              onChange={(baseUrl) => update({ baseUrl })}
+              isDisabled={busy}
+              width="100%"
+            />
+            <TextInput
+              label={translate("apiKey")}
+              type="password"
+              description={translate(
+                config.hasApiKey ? "keySaved" : "keyOptional",
+              )}
+              value={draft.apiKey ?? ""}
+              onChange={(apiKey) => update({ apiKey: apiKey || undefined })}
+              isDisabled={busy || !config.keyringAvailable}
+              width="100%"
+            />
+            {!config.keyringAvailable ? (
+              <p className="reader-preference-description">
+                {translate("keyringUnavailable")}
+              </p>
+            ) : null}
+            {config.hasApiKey ? (
+              <Button
+                label={translate(
+                  draft.apiKey === null ? "keepKey" : "clearKey",
+                )}
+                variant="secondary"
+                isDisabled={busy}
+                onClick={() =>
+                  update({ apiKey: draft.apiKey === null ? undefined : null })
+                }
+              />
+            ) : null}
+            {draft.apiKey === null ? (
+              <p role="status">{translate("keyCleared")}</p>
+            ) : null}
+            <TextInput
+              label={translate("model")}
+              value={draft.model}
+              onChange={(model) => update({ model })}
+              isDisabled={busy}
+              width="100%"
+            />
+            <Selector
+              label={translate("voice")}
+              description={translate("voiceHelp")}
+              value={custom ? "CUSTOM" : draft.voice}
+              options={[
+                ...VOICES.map(([value, label]) => ({
+                  value: value!,
+                  label: label!,
+                })),
+                { value: "CUSTOM", label: translate("custom") },
+              ]}
+              onChange={(voice) => {
+                setCustom(voice === "CUSTOM")
+                if (voice !== "CUSTOM") update({ voice })
+              }}
+              isDisabled={busy}
+              width="100%"
+            />
+            {custom ? (
+              <TextInput
+                label={translate("customVoice")}
+                value={draft.voice}
+                onChange={(voice) => update({ voice })}
+                isDisabled={busy}
+                width="100%"
+              />
+            ) : null}
+          </>
+        )}
+        {editing !== "neutts" && (
+          <NumberInput
+            label={translate("speed")}
+            value={draft.speed}
+            min={0.25}
+            max={4}
+            step={0.25}
+            onChange={(speed) => update({ speed })}
             isDisabled={busy}
             width="100%"
           />
-        ) : null}
-        <NumberInput
-          label={translate("speed")}
-          value={draft.speed}
-          min={0.25}
-          max={4}
-          step={0.25}
-          onChange={(speed) => update({ speed })}
-          isDisabled={busy}
-          width="100%"
-        />
+        )}
         <TextArea
           label={translate("previewText")}
-          description={translate("cost")}
+          description={translate(local ? "localHint" : "cost")}
           value={text}
           onChange={setText}
           isDisabled={busy}
@@ -238,7 +334,7 @@ export function SpeechSettingsPanel({
           <Button
             label={translate("test")}
             variant="secondary"
-            isDisabled={busy || !csrfToken}
+            isDisabled={busy || !csrfToken || (local && !ready)}
             isLoading={state === "loading"}
             onClick={() => {
               if (!valid() || !text.trim() || Array.from(text).length > 200) {
@@ -259,10 +355,12 @@ export function SpeechSettingsPanel({
             />
           ) : null}
           <Button
-            label={translate("save")}
+            label={translate(active === editing ? "save" : "activate")}
             type="submit"
             isLoading={saving}
-            isDisabled={busy || !csrfToken}
+            isDisabled={
+              busy || !csrfToken || (local && !ready && draft.isEnabled)
+            }
             variant="primary"
           />
         </div>
@@ -272,6 +370,7 @@ export function SpeechSettingsPanel({
 }
 function toDraft(config: SpeechConfig): SpeechDraft {
   return {
+    backend: config.backend,
     isEnabled: config.isEnabled,
     baseUrl: config.baseUrl,
     model: config.model,

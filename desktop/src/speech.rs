@@ -27,6 +27,10 @@ pub(crate) const VOICES: &[(&str, &str)] = &[
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Config {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    backend: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    profiles: Option<Value>,
     pub(crate) is_enabled: bool,
     pub(crate) base_url: String,
     pub(crate) model: String,
@@ -41,6 +45,12 @@ impl Config {
     pub(crate) fn draft(&self, key: &str, clear: bool) -> Value {
         let mut body = json!({"isEnabled": self.is_enabled, "baseUrl": self.base_url,
             "model": self.model, "voice": self.voice, "speed": self.speed, "revision": self.revision});
+        if let Some(backend) = &self.backend {
+            body["backend"] = json!(backend);
+            if backend != "openai" {
+                return body;
+            }
+        }
         if clear {
             body["apiKey"] = Value::Null;
         } else if !key.is_empty() {
@@ -58,7 +68,7 @@ struct Plan {
     chunks: Vec<String>,
 }
 
-fn decode_mp3(bytes: Vec<u8>) -> Result<Decoder<Cursor<Vec<u8>>>, &'static str> {
+fn decode_audio(bytes: Vec<u8>) -> Result<Decoder<Cursor<Vec<u8>>>, &'static str> {
     Decoder::try_from(Cursor::new(bytes)).map_err(|_| "无法解码语音音频，请检查服务配置。")
 }
 
@@ -244,7 +254,7 @@ impl Playback {
             if !self.current(generation) {
                 return Ok(());
             }
-            let decoder = decode_mp3(bytes)?;
+            let decoder = decode_audio(bytes)?;
             {
                 let mut state = self.state();
                 if state.generation != generation {
@@ -289,7 +299,7 @@ mod tests {
     #[test]
     fn decodes_real_mp3_without_opening_an_audio_device() {
         use rodio::Source;
-        let decoder = decode_mp3(include_bytes!("fixtures/silence.mp3").to_vec()).unwrap();
+        let decoder = decode_audio(include_bytes!("fixtures/silence.mp3").to_vec()).unwrap();
         assert_eq!(decoder.sample_rate().get(), 24_000);
         assert_eq!(decoder.channels().get(), 1);
         let samples: Vec<_> = decoder.collect();
@@ -308,7 +318,7 @@ mod tests {
             b"",
         ] {
             assert!(
-                decode_mp3(bytes.to_vec()).is_err(),
+                decode_audio(bytes.to_vec()).is_err(),
                 "non-audio response must not play"
             );
         }

@@ -12,7 +12,8 @@
   min-inline-size: 44px;
   min-block-size: 44px;
 }
-.speech-controls:is([data-state="playing"], [data-state="paused"]) button:first-of-type {
+.speech-controls:is([data-state="playing"], [data-state="paused"])
+  button:first-of-type {
   color: var(--color-text-accent);
   background: var(--color-interaction-selected);
   box-shadow: var(--shadow-selected);
@@ -24,4 +25,82 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
-.speech-feedback[role="alert"] { color: var(--color-error); }
+.speech-feedback[role="alert"] {
+  color: var(--color-error);
+}
+.speech-backends {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.speech-backends legend,
+.speech-assets strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-block-end: 6px;
+}
+.speech-backends label,
+.speech-asset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 52px;
+  padding: 8px 10px;
+  border-block-end: 1px solid var(--color-border);
+}
+.speech-backends label,
+.speech-assets summary {
+  cursor: pointer;
+}
+.speech-backends label:has(:checked) {
+  background: var(--color-interaction-selected);
+  color: var(--color-text-accent);
+}
+.speech-backends label:focus-within {
+  outline: 2px solid var(--color-text-accent);
+  outline-offset: -2px;
+}
+.speech-backends input,
+.speech-assets input {
+  accent-color: var(--color-text-accent);
+  max-inline-size: 100%;
+}
+.speech-backends span,
+.speech-asset span {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+.speech-backends small,
+.speech-assets small {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.speech-assets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  font-size: 0.875rem;
+}
+.speech-assets summary,
+.speech-assets label {
+  padding-block: 12px;
+  min-block-size: 44px;
+}
+.speech-assets details > * {
+  display: block;
+  margin-block-end: 10px;
+}
+.speech-assets details > summary {
+  display: list-item;
+}
+.speech-assets [role="alert"] {
+  color: var(--color-error);
+}
+.speech-assets a {
+  color: var(--color-text-accent);
+}

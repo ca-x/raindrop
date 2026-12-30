@@ -225,3 +225,42 @@ it.each([
     ).toHaveLength(1)
   },
 )
+
+it("installs Mili before activation and keeps the API key out of local drafts", async () => {
+  const user = userEvent.setup()
+  let installed = false
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/assets"))
+      return Response.json({
+        admin: true,
+        runtime: false,
+        stock: [],
+        voices: [],
+        models: [{ id: "suqing", installed, size: 5054688 }],
+      })
+    if (url.endsWith("/models/suqing")) {
+      installed =
+        init?.method === "POST" &&
+        JSON.parse(String(init.body)).remove === false
+      return Response.json({})
+    }
+    return Response.json(config)
+  })
+  panel()
+  await user.click(await screen.findByRole("radio", { name: /Mili TTS/ }))
+  const save = screen.getByRole("button", { name: "Save as default" })
+  expect(save).toBeDisabled()
+  await user.click(await screen.findByRole("button", { name: "Download" }))
+  await waitFor(() => expect(save).toBeEnabled())
+  await user.click(save)
+  await screen.findByText("Speech settings saved.")
+  const body = JSON.parse(
+    fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")![1].body,
+  )
+  expect(body).toMatchObject({
+    backend: "mili",
+    voice: "suqing",
+    model: "mili-tts-zh",
+  })
+  expect(body).not.toHaveProperty("apiKey")
+})
