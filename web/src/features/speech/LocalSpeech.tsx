@@ -1,3 +1,4 @@
+import { AlertDialog } from "@astryxdesign/core/AlertDialog"
 import { Button } from "@astryxdesign/core/Button"
 import { Selector } from "@astryxdesign/core/Selector"
 import { TextInput } from "@astryxdesign/core/TextInput"
@@ -32,6 +33,11 @@ export function LocalSpeech({
   const { i18n } = useLingui()
   const t = (key: string) => i18n._(`speech.${key}`)
   const [assets, setAssets] = useState<Assets>()
+  const [deleting, setDeleting] = useState<{
+    kind: "model" | "voice"
+    id: string
+    name: string
+  } | null>(null)
   const [pending, setPending] = useState("")
   const [error, setError] = useState(false)
   const [file, setFile] = useState<File>()
@@ -150,13 +156,15 @@ export function LocalSpeech({
                     isLoading={pending === m.id}
                     label={t(m.installed ? "remove" : "download")}
                     onClick={() => {
-                      if (
-                        !m.installed ||
-                        window.confirm(`${labels[m.id]} · ${t("confirmModel")}`)
-                      )
-                        void run(m.id, () =>
-                          changeModel(csrf, m.id, m.installed),
-                        )
+                      if (m.installed) {
+                        setDeleting({
+                          kind: "model",
+                          id: m.id,
+                          name: labels[m.id] ?? m.id,
+                        })
+                      } else {
+                        void run(m.id, () => changeModel(csrf, m.id, false))
+                      }
                     }}
                   />
                 )}
@@ -171,13 +179,9 @@ export function LocalSpeech({
                     variant="ghost"
                     label={t("remove")}
                     isDisabled={blocked}
-                    onClick={() => {
-                      if (window.confirm(`${v.name} · ${t("confirmVoice")}`))
-                        void run(v.id, async () => {
-                          await deleteVoice(csrf, v.id)
-                          if (voice === v.id) select("mei")
-                        })
-                    }}
+                    onClick={() =>
+                      setDeleting({ kind: "voice", id: v.id, name: v.name })
+                    }
                   />
                 </div>
               ))}
@@ -263,6 +267,31 @@ export function LocalSpeech({
           )}
         </>
       )}
+      <AlertDialog
+        isOpen={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open && !pending) setDeleting(null)
+        }}
+        title={`${t("remove")} · ${deleting?.name ?? ""}`}
+        description={t(
+          deleting?.kind === "model" ? "confirmModel" : "confirmVoice",
+        )}
+        actionLabel={t("remove")}
+        cancelLabel={i18n._("common.cancel")}
+        isActionLoading={!!pending}
+        onAction={() => {
+          if (!deleting || blocked) return
+          const { kind, id } = deleting
+          void run(id, async () => {
+            if (kind === "model") {
+              await changeModel(csrf, id, true)
+            } else {
+              await deleteVoice(csrf, id)
+              if (voice === id) select("mei")
+            }
+          }).then(() => setDeleting(null))
+        }}
+      />
     </section>
   )
 }

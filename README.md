@@ -4,6 +4,10 @@ Raindrop 是使用 Rust、Axum、SeaORM 和 React 构建的自托管 RSS 阅读�
 
 另有独立的 [Raindrop 原生阅读器](desktop/README.md)（[下载 0.4.0 正式版](https://github.com/ca-x/raindrop/releases/tag/raindrop-desktop-v0.4.0)）：NSH 0.11.1 + TypeScript / TSX + nsh-ui，不使用 WebView，本地阅读无需外部服务或 Docker；支持中英文与浅色、深色、跟随系统主题。桌面版本独立使用 `raindrop-desktop-v*` tag，当前不等同于 Web 全功能版。
 
+## v0.9.1
+
+- Web 端「插件 → 文章朗读」删除本地模型和私人音色时，改用内置确认弹窗，显示待删除项的名称和操作影响。[完整发布说明](docs/releases/v0.9.1.md)
+
 ## v0.9.0
 
 - 文章朗读新增 Mili TTS 和 NeuTTS Mini 1。可在后端列表切换默认引擎、在线管理模型、用已获授权的录音提取私人音色。原有 OpenAI 兼容配置保留。
