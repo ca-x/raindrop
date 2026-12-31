@@ -152,7 +152,7 @@ it("uses functional settings descriptions in English", async () => {
   expect(within(dialog).getByText("Manage account, reading, plugins, and backups.")).toBeVisible()
   expect(within(dialog).getByText("Manage your display name, email, and display language.")).toBeVisible()
   await user.click(within(dialog).getByRole("button", { name: /^Plugins/ }))
-  expect(within(dialog).getByText("AI Providers, article summaries, and translation.")).toBeVisible()
+  expect(within(dialog).getByText("Manage speech, MCP access, AI providers, summaries, and translation.")).toBeVisible()
   expect(
     within(dialog).getByText(
       "Translate full articles and look up words with OpenAI or DeepLX.",

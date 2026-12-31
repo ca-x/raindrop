@@ -92,7 +92,6 @@ export function PersonalPreferencesForm(props: PersonalPreferencesFormProps) {
               })
             }
             htmlName="displayName"
-            isOptional
             isDisabled={props.isSaving}
             width="100%"
             status={profileFieldStatus(
@@ -112,7 +111,6 @@ export function PersonalPreferencesForm(props: PersonalPreferencesFormProps) {
               })
             }
             htmlName="email"
-            isOptional
             isDisabled={props.isSaving}
             width="100%"
             status={profileFieldStatus(

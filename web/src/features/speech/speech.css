@@ -35,10 +35,10 @@
   min-inline-size: 0;
 }
 .speech-backends legend,
-.speech-assets strong {
+.speech-assets > strong {
   font-size: 0.875rem;
   font-weight: 600;
-  margin-block-end: 6px;
+  margin-block-end: 8px;
 }
 .speech-backends label,
 .speech-asset {
@@ -46,8 +46,37 @@
   align-items: center;
   gap: 12px;
   min-block-size: 52px;
-  padding: 8px 10px;
-  border-block-end: 1px solid var(--color-border);
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+}
+.speech-backends label + label,
+.speech-asset + .speech-asset {
+  border-block-start: 0;
+}
+.speech-backends label:first-of-type,
+.speech-asset:not(.speech-asset + .speech-asset) {
+  border-start-start-radius: var(--radius-control);
+  border-start-end-radius: var(--radius-control);
+}
+.speech-backends label:last-of-type,
+.speech-asset:not(:has(+ .speech-asset)) {
+  border-end-start-radius: var(--radius-control);
+  border-end-end-radius: var(--radius-control);
+}
+/* The entire label is the touch target, not the radio glyph. */
+.speech-backends input[type="radio"],
+.speech-assets input[type="checkbox"] {
+  flex: none;
+  margin: 0;
+  min-inline-size: 0;
+  min-block-size: 0;
+  inline-size: 18px;
+  block-size: 18px;
+}
+.speech-backends label > small {
+  color: var(--color-text-accent);
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 .speech-backends label,
 .speech-assets summary {
@@ -66,8 +95,8 @@
   accent-color: var(--color-text-accent);
   max-inline-size: 100%;
 }
-.speech-backends span,
-.speech-asset span {
+.speech-backends label > span,
+.speech-asset > span {
   flex: 1;
   min-inline-size: 0;
   overflow-wrap: anywhere;
@@ -83,17 +112,47 @@
 .speech-assets {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
   font-size: 0.875rem;
 }
+.speech-assets > .reader-preference-description {
+  margin: 0 0 16px;
+}
+.speech-assets > strong {
+  margin-block-start: 20px;
+}
+.speech-assets > small {
+  margin-block-end: 8px;
+}
 .speech-assets summary,
-.speech-assets label {
+.speech-assets details > label {
   padding-block: 12px;
   min-block-size: 44px;
 }
 .speech-assets details > * {
   display: block;
   margin-block-end: 10px;
+}
+.speech-assets input[type="file"] {
+  display: block;
+  margin-block-start: 6px;
+  inline-size: 100%;
+  color: var(--color-text-secondary);
+}
+.speech-assets input::file-selector-button {
+  min-block-size: 44px;
+  padding-inline: 12px;
+  margin-inline-end: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-chrome);
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.speech-assets details > label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .speech-assets details > summary {
   display: list-item;

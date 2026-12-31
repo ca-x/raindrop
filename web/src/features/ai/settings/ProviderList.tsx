@@ -32,8 +32,8 @@ export function ProviderList(props: ProviderListProps) {
       {props.providers.map((provider) => (
         <ListItem
           key={provider.providerId}
-          label={provider.displayName}
-          description={`${providerKindLabel((id) => i18n._(id), provider.kind)} · ${provider.model}`}
+          label={<span>{provider.displayName}</span>}
+          description={<span>{providerKindLabel((id) => i18n._(id), provider.kind)} · {provider.model}</span>}
           startContent={
             <StatusDot
               variant={provider.isEnabled ? "success" : "neutral"}

@@ -136,7 +136,7 @@ export function PluginSettingsPanel({
               <ListItem
                 key={key}
                 label={title}
-                description={i18n._(`plugins.${key}.description`)}
+                description={<span>{i18n._(`plugins.${key}.description`)}</span>}
                 startContent={
                   <StatusDot
                     variant={status.variant}

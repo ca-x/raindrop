@@ -2180,6 +2180,11 @@ html[lang^="zh"] .ai-artifact-view {
   overscroll-behavior: contain;
 }
 
+.reader-preferences-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 .reader-dialog-header {
   flex: none;
   padding: 14px 20px 12px !important;
@@ -2617,6 +2622,19 @@ html[lang^="zh"] .ai-artifact-view {
 
 .ai-provider-list {
   min-inline-size: 0;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 480px) {
+  .ai-provider-list > li {
+    flex-wrap: wrap;
+  }
+
+  .ai-provider-list > li > :has(> .ai-provider-list-actions) {
+    flex: 1 1 100%;
+    min-inline-size: 0;
+  }
 }
 
 .ai-provider-list-actions,
@@ -3622,6 +3640,10 @@ html[lang^="zh"] .ai-artifact-view {
 
   .reader-plugin-list-end > button {
     min-inline-size: 44px;
+  }
+
+  .reader-plugin-detail-heading > button {
+    justify-self: start;
   }
 
   .reader-plugin-detail-heading {

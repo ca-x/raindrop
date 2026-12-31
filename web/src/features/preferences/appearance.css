@@ -261,6 +261,10 @@
 }
 
 @media (max-width: 479px) {
+  .reader-density-options > button {
+    padding-inline: 4px;
+  }
+
   .reader-theme-options {
     gap: 6px;
   }

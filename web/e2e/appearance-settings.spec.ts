@@ -170,6 +170,12 @@ test("settings preserve navigation, aligned controls, and invalid-field focus on
     await page.setViewportSize({ width: 1280, height: 800 })
     await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible()
     const dialog = await openAppearance(page)
+    await page.setViewportSize({ width: 320, height: 740 })
+    await expect(dialog.getByRole("radio", { name: "Balanced" })).toBeVisible()
+    await expect.poll(() => dialog.locator(".reader-preferences-panel").evaluate(
+      (panel) => panel.scrollWidth - panel.clientWidth,
+    )).toBe(0)
+    await page.setViewportSize({ width: 1280, height: 800 })
     await dialog.getByRole("button", { name: /^Reading/u }).click()
     await page.setViewportSize({ width: 375, height: 812 })
     const navigation = dialog.getByRole("navigation", { name: "Settings sections" })

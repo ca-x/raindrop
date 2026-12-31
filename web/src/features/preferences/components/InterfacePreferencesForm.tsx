@@ -101,6 +101,7 @@ export function InterfacePreferencesForm(props: PreferencesFormProps) {
       </section>
       <PreferenceField label={i18n._("preferences.density")} description={i18n._("preferences.densityDescription")}>
         <SegmentedControl
+          className="reader-density-options"
           label={i18n._("preferences.density")}
           value={props.value.layoutDensity}
           onChange={(layoutDensity) => props.onChange({ layoutDensity: layoutDensity as UserPreferences["layoutDensity"] })}
